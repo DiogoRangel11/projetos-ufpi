@@ -1,0 +1,20 @@
+\begin{table}[H]
+\centering
+\caption{PD clássica $\Theta(NM)$ $\times$ PD limitada $\Oh(N a_{\max}^2)$ (Proposição~\ref{prop:limitada}), com os mesmos 25 blocos ($a_{\max} = 100$). Para $M \ge 10^9$ a PD clássica exigiria ao menos 4\,GB de tabela.}
+\label{tab:1034lim}
+\small
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{rrrrrrr}
+\toprule
+$M$ & PD (ms) & Mem. PD (MB) & PD limitada (ms) & Mem. lim. (MB) & $\opt$ & $\gul - \opt$ \\
+\midrule
+$2^{20}$ & 60{,}3 & 7{,}5 & 1{,}84 & 3{,}7 & 11\,276 & 0 \\
+$2^{24}$ & 922{,}9 & 67{,}2 & 1{,}75 & 3{,}7 & 180\,401 & 0 \\
+$2^{27}$ & 7\,348 & 515{,}1 & 1{,}87 & 3{,}6 & 1\,443\,202 & +1 \\
+$10^{9}$ & inviável & -- & 1{,}81 & 3{,}7 & 10\,752\,689 & 0 \\
+$10^{12}$ & inviável & -- & 1{,}77 & 3{,}7 & 10\,752\,688\,173 & 0 \\
+$10^{18}$ & inviável & -- & 1{,}77 & 3{,}6 & 10\,752\,688\,172\,043\,011 & +2 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

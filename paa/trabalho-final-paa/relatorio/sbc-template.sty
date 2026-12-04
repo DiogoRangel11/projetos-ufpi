@@ -1,0 +1,74 @@
+% sbc-template.sty
+% Estilo compativel com o modelo oficial de artigos da Sociedade Brasileira de
+% Computacao (SBC): papel A4, margens 3,5 cm (sup.), 2,5 cm (inf.), 3,0 cm
+% (esq./dir.), fonte Times 12 pt, espacamento simples, 6 pt apos paragrafos,
+% recuo de 1,27 cm, titulo 16 pt negrito, secoes 13 pt negrito, resumo/abstract
+% em italico recuados 0,8 cm, legendas 10 pt negrito.
+% Mesma interface do arquivo oficial (\author, \address, \email, \inst,
+% ambientes abstract e resumo); pode ser substituido pelo sbc-template.sty
+% distribuido pela SBC sem alteracoes no main.tex.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{sbc-template}[2026/12/04 Estilo SBC (compativel)]
+
+\RequirePackage{mathptmx}       % Times (texto e matematica)
+\RequirePackage[scaled=0.92]{helvet}
+\RequirePackage[a4paper,top=3.5cm,bottom=2.5cm,left=3cm,right=3cm,
+                footskip=1.0cm]{geometry}
+\RequirePackage[font=small,labelfont=bf,textfont=bf,
+                justification=centering]{caption}
+
+% ---------------------------------------------------------------- paragrafos
+\setlength{\parindent}{1.27cm}
+\setlength{\parskip}{6pt plus 1pt}
+\linespread{1.0}
+\sloppy
+
+% ---------------------------------------------------------------- secoes
+\renewcommand{\section}{\@startsection{section}{1}{\z@}%
+  {-12pt \@plus -2pt \@minus -1pt}{6pt}{\fontsize{13}{15}\selectfont\bfseries}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{\z@}%
+  {-12pt \@plus -2pt \@minus -1pt}{6pt}{\normalsize\bfseries}}
+\renewcommand{\subsubsection}{\@startsection{subsubsection}{3}{\z@}%
+  {-10pt \@plus -2pt \@minus -1pt}{4pt}{\normalsize\bfseries\itshape}}
+\renewcommand{\paragraph}{\@startsection{paragraph}{4}{\z@}%
+  {6pt \@plus 1pt}{-0.6em}{\normalsize\bfseries}}
+
+% ---------------------------------------------------------------- cabecalho
+\newcommand{\inst}[1]{\unskip$^{#1}$}
+\def\@address{}
+\newcommand{\address}[1]{\gdef\@address{#1}}
+\def\@email{}
+\newcommand{\email}[1]{\gdef\@email{#1}}
+
+\renewcommand{\maketitle}{%
+  \thispagestyle{plain}%
+  \begin{center}
+    {\fontsize{16}{19}\selectfont\bfseries \@title\par}
+    \vspace{12pt}
+    {\normalsize\bfseries \@author\par}
+    \vspace{12pt}
+    {\normalsize \@address\par}
+    \ifx\@email\@empty\else{\vspace{4pt}\small\ttfamily \@email\par}\fi
+  \end{center}
+  \vspace{6pt}}
+
+% ---------------------------------------------------------------- resumos
+\renewenvironment{abstract}%
+  {\list{}{\leftmargin=0.8cm\rightmargin=0.8cm\listparindent=0pt
+           \parsep=6pt}\item\relax\itshape\textbf{\textup{Abstract.}}~}%
+  {\endlist}
+\newenvironment{resumo}%
+  {\list{}{\leftmargin=0.8cm\rightmargin=0.8cm\listparindent=0pt
+           \parsep=6pt}\item\relax\itshape\textbf{\textup{Resumo.}}~}%
+  {\endlist}
+
+% ---------------------------------------------------------------- referencias
+% Citacoes no formato autor-ano [Autor ano]; rotulo nao impresso na lista.
+\def\@biblabel#1{}
+\renewenvironment{thebibliography}[1]%
+  {\section*{\refname}%
+   \list{}{\leftmargin=0.5cm\itemindent=-0.5cm\itemsep=6pt\parsep=0pt
+           \labelwidth=0pt\labelsep=0pt}%
+   \sloppy\clubpenalty4000\widowpenalty4000}%
+  {\endlist}
+\endinput
