@@ -1,0 +1,33 @@
+\begin{table}[H]
+\centering
+\caption{Problema 2095: tempo (ms) das três estratégias. Forças sorteadas uniformemente em $[1, 10^9]$ (sementes fixas). Veredito esperado com TL = 1\,s, na ordem permutações / $\Oh(S^2)$ / guloso. $^\ast$TLE inferido pela análise assintótica (execução inviável).}
+\label{tab:2095}
+\small
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{rrrrrc}
+\toprule
+$S$ & Permutações & $\Oh(S^2)$ & Guloso & Resposta & Veredito \\
+\midrule
+4 & 1{,}90 & 1{,}77 & 1{,}71 & 3 & AC / AC / AC \\
+5 & 1{,}87 & 1{,}70 & 1{,}58 & 4 & AC / AC / AC \\
+6 & 1{,}92 & 1{,}72 & 1{,}73 & 5 & AC / AC / AC \\
+7 & 1{,}84 & 1{,}68 & 1{,}72 & 4 & AC / AC / AC \\
+8 & 2{,}21 & 1{,}62 & 1{,}75 & 7 & AC / AC / AC \\
+9 & 5{,}16 & 1{,}71 & 1{,}76 & 8 & AC / AC / AC \\
+10 & 35{,}2 & 1{,}68 & 1{,}76 & 7 & AC / AC / AC \\
+11 & 392{,}4 & 1{,}69 & 1{,}85 & 10 & AC / AC / AC \\
+12 & 4\,979 & 1{,}90 & 1{,}87 & 11 & TLE / AC / AC \\
+13 & 68\,925 & 1{,}66 & 1{,}76 & 7 & TLE / AC / AC \\
+\midrule
+1\,000 & não executado & 3{,}18 & 1{,}86 & 962 & TLE$^\ast$ / AC / AC \\
+3\,000 & não executado & 13{,}0 & 2{,}21 & 2\,910 & TLE$^\ast$ / AC / AC \\
+10\,000 & não executado & 177{,}2 & 3{,}37 & 9\,925 & TLE$^\ast$ / AC / AC \\
+30\,000 & não executado & 2\,183 & 6{,}78 & 29\,830 & TLE$^\ast$ / TLE / AC \\
+100\,000 & não executado & 25\,343 & 19{,}7 & 99\,679 & TLE$^\ast$ / TLE / AC \\
+300\,000 & não executado & não executado & 57{,}2 & 299\,329 & TLE$^\ast$ / TLE$^\ast$ / AC \\
+1\,000\,000 & não executado & não executado & 211{,}0 & 998\,937 & TLE$^\ast$ / TLE$^\ast$ / AC \\
+3\,000\,000 & não executado & não executado & 607{,}2 & 2\,998\,044 & TLE$^\ast$ / TLE$^\ast$ / AC \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

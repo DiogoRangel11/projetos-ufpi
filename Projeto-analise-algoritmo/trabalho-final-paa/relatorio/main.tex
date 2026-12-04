@@ -1,0 +1,842 @@
+\documentclass[12pt]{article}
+
+\usepackage{sbc-template}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,multirow,array}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[ruled,vlined,linesnumbered,portuguese]{algorithm2e}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{float}
+\usepackage{adjustbox}
+\usepackage{needspace}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=3pt}
+
+% ------------------------------------------------------------------ teoremas
+\theoremstyle{plain}
+\newtheorem{teorema}{Teorema}
+\newtheorem{lema}{Lema}
+\newtheorem{corolario}{Corolário}
+\newtheorem{proposicao}{Proposição}
+\theoremstyle{definition}
+\newtheorem{definicao}{Definição}
+\newtheorem{exemplo}{Exemplo}
+\theoremstyle{remark}
+\newtheorem*{observacao}{Observação}
+\renewcommand{\qedsymbol}{$\blacksquare$}
+\renewcommand{\proofname}{Prova}
+
+% ------------------------------------------------------------------ código
+\definecolor{cfundo}{HTML}{F7F7F7}
+\definecolor{ccoment}{HTML}{006C10}
+\definecolor{cpalavra}{HTML}{1757AC}
+\definecolor{cstring}{HTML}{A0410D}
+\lstset{
+  language=C++, basicstyle=\ttfamily\scriptsize, keywordstyle=\color{cpalavra}\bfseries,
+  commentstyle=\color{ccoment}\itshape, stringstyle=\color{cstring},
+  backgroundcolor=\color{cfundo}, frame=single, rulecolor=\color{gray!40},
+  numbers=left, numberstyle=\tiny\color{gray}, numbersep=6pt, xleftmargin=1.2em,
+  framexleftmargin=1.2em, breaklines=true, showstringspaces=false, tabsize=4,
+  columns=fullflexible, keepspaces=true, captionpos=t,
+  literate={á}{{\'a}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ã}{{\~a}}1 {é}{{\'e}}1 {ê}{{\^e}}1
+           {í}{{\'i}}1 {ó}{{\'o}}1 {ô}{{\^o}}1 {õ}{{\~o}}1 {ú}{{\'u}}1 {ç}{{\c c}}1
+           {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ç}{{\c C}}1
+           {Ã}{{\~A}}1 {Õ}{{\~O}}1
+}
+\renewcommand{\lstlistingname}{Código}
+\renewcommand{\lstlistlistingname}{Lista de Códigos}
+
+\SetKwInput{KwEntrada}{Entrada}
+\SetKwInput{KwSaida}{Saída}
+\SetAlgoCaptionSeparator{.}
+
+\newcommand{\Oh}{\mathcal{O}}
+\newcommand{\prob}[1]{\textup{\textsc{#1}}}
+\newcommand{\inv}{\mathrm{I}}
+\newcommand{\opt}{\mathrm{OPT}}
+\newcommand{\gul}{\mathrm{GUL}}
+\newcommand{\NP}{\mathsf{NP}}
+\newcommand{\Pclass}{\mathsf{P}}
+\newcommand{\ms}{\,\mathrm{ms}}
+
+\sloppy
+
+\title{Técnicas de Projeto de Algoritmos e Intratabilidade Computacional:
+Uma Análise Teórica e Empírica dos Problemas Beecrowd 1088, 2095 e 1034\\[6pt]
+\normalsize\normalfont\itshape Algorithm Design Techniques and Computational Intractability:
+A Theoretical and Empirical Analysis of Beecrowd Problems 1088, 2095 and 1034}
+
+\author{Diogo Rangel Lopes Gonçalves\inst{1}, Integrante 2\inst{1}, Integrante 3\inst{1}}
+
+\address{\inst{1}Departamento de Computação -- Centro de Ciências da Natureza (CCN)\\
+  Universidade Federal do Piauí (UFPI) -- Teresina, PI -- Brasil\\[4pt]
+  \small Disciplina: Projeto e Análise de Algoritmos -- Prof. Carlos André Batista de Carvalho}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+\textbf{Context:} asymptotic analysis predicts which algorithms remain feasible as inputs grow, and online judges such as Beecrowd turn this prediction into an objective verdict (\emph{Accepted} or \emph{Time Limit Exceeded}).
+\textbf{Objective:} to compare, for problems 1088 (\emph{Bubbles and Buckets}), 2095 (\emph{War}) and 1034 (\emph{Ice Statue Festival}), an inefficient strategy against a solution designed with a technique from the course (divide and conquer, greedy and dynamic programming), and to study problem 1034 from the viewpoint of NP-completeness.
+\textbf{Method:} correctness proofs (invariants, exchange arguments, optimal substructure), recurrence-based complexity analysis, differential testing between implementations and timing of C++ binaries compiled with \texttt{g++ -std=c++17 -O2} on synthetic instances up to and beyond the problem limits; a Python prototype was used only for logic validation.
+\textbf{Results:} the optimal solutions run in at most tens of milliseconds at the problem limits, while the inefficient ones take from 30\,s (quadratic Bubble Sort) to hours or longer (factorial and exponential searches). For problem 1034 the dynamic program doubles its running time with every extra bit of $M$, the greedy heuristic is suboptimal in up to 79\% of random instances, and the decision version is proven NP-complete by a polynomial reduction from \prob{Subset-Sum}.
+\textbf{Conclusions:} the design technique, not low-level tuning, decides feasibility; the Beecrowd acceptance of the dynamic program is explained by pseudo-polynomiality under small numeric bounds, not by tractability of the general problem.
+\end{abstract}
+
+\begin{resumo}
+\textbf{Contexto:} a análise assintótica prevê quais algoritmos permanecem viáveis à medida que as entradas crescem, e juízes online como o Beecrowd convertem essa previsão em um veredito objetivo (\emph{Accepted} ou \emph{Time Limit Exceeded}).
+\textbf{Objetivo:} comparar, nos problemas 1088 (\emph{Bolhas e Baldes}), 2095 (\emph{Guerra}) e 1034 (\emph{Festival de Estátuas de Gelo}), uma estratégia ineficiente com uma solução projetada por técnica estudada na disciplina (divisão e conquista, algoritmo guloso e programação dinâmica) e estudar o problema 1034 sob a ótica da NP-completude.
+\textbf{Metodologia:} provas de corretude (invariantes, argumentos de troca, subestrutura ótima), análise de complexidade por recorrências, testes diferenciais entre implementações e medição de tempo de binários C++ compilados com \texttt{g++ -std=c++17 -O2} em instâncias sintéticas até e além dos limites dos enunciados; um protótipo em Python foi usado apenas para validação da lógica.
+\textbf{Resultados:} as soluções ótimas executam em no máximo dezenas de milissegundos nos limites dos problemas, enquanto as ineficientes levam de 30\,s (Bubble Sort quadrático) a horas ou mais (buscas fatoriais e exponenciais). No problema 1034, a programação dinâmica dobra o tempo a cada bit adicional de $M$, a heurística gulosa é subótima em até 79\% das instâncias aleatórias e a versão de decisão é provada NP-completa por redução polinomial a partir do \prob{Subset-Sum}.
+\textbf{Conclusões:} é a técnica de projeto, e não o ajuste fino de código, que decide a viabilidade; a aceitação da programação dinâmica no Beecrowd decorre de sua pseudo-polinomialidade sob limites numéricos pequenos, e não da tratabilidade do problema geral.
+\end{resumo}
+
+\noindent\textbf{Palavras-chave:} análise de algoritmos; divisão e conquista; algoritmos gulosos; programação dinâmica; NP-completude; algoritmos pseudo-polinomiais; Beecrowd.
+
+\noindent\textbf{Keywords:} algorithm analysis; divide and conquer; greedy algorithms; dynamic programming; NP-completeness; pseudo-polynomial algorithms; Beecrowd.
+
+%% ======================================================================
+\section{Introdução}
+\label{sec:intro}
+
+A análise assintótica de algoritmos descreve como o consumo de recursos de um algoritmo cresce em função do tamanho $n$ da entrada, abstraindo constantes dependentes de máquina por meio das notações $\Oh$, $\Omega$ e $\Theta$ \cite{clrs}. Essa abstração é o que permite comparar estratégias antes de implementá-las: um algoritmo $\Theta(n^2)$ e um algoritmo $\Theta(n \log n)$ podem ser indistinguíveis para $n = 10^2$, mas diferem por quatro ordens de grandeza para $n = 10^5$. A disciplina de Projeto e Análise de Algoritmos organiza o raciocínio de projeto em \emph{paradigmas} --- força bruta, divisão e conquista, algoritmos gulosos e programação dinâmica --- cada um com uma estrutura de prova característica: recorrências e invariantes para divisão e conquista, argumentos de troca (\emph{exchange arguments}) para algoritmos gulosos e subestrutura ótima com subproblemas sobrepostos para programação dinâmica \cite{kleinberg,clrs}.
+
+Juízes online, como o Beecrowd \cite{beecrowd}, oferecem um laboratório empírico para essa teoria. Cada problema define limites para a entrada e um limite de tempo (\emph{Time Limit}, TL) e o juiz devolve um veredito objetivo: \emph{Accepted} (AC), \emph{Wrong Answer} (WA), \emph{Time Limit Exceeded} (TLE) ou \emph{Runtime Error} (RE). Como o produto entre o tamanho máximo da entrada e o custo assintótico do algoritmo determina, a menos de constantes, o tempo de execução, o veredito TLE é a manifestação prática de uma escolha de projeto inadequada, e o veredito WA de um algoritmo guloso é a manifestação prática da falha da propriedade de escolha gulosa.
+
+\subsection{Objetivos}
+
+O trabalho tem dois objetivos, correspondentes às duas partes da especificação:
+\begin{itemize}
+  \item \textbf{Parte 1 -- Técnicas de projeto.} Para cada um dos problemas 1088 (\emph{Bolhas e Baldes}), 2095 (\emph{Guerra}) e 1034 (\emph{Festival de Estátuas de Gelo}), descrever formalmente o problema, apresentar uma solução ineficiente e uma solução ótima baseada em uma técnica de projeto, provar a corretude da solução ótima, analisar a complexidade de ambas e fornecer evidência empírica da melhoria obtida.
+  \item \textbf{Parte 2 -- Redução e NP-completude.} Aprofundar o problema 1034: demonstrar teórica e empiricamente o caráter exponencial (no tamanho da representação binária) da solução por programação dinâmica, implementar e analisar uma heurística gulosa e sua não otimalidade, provar que a versão de decisão é NP-completa e comparar empiricamente as abordagens ingênua, gulosa e por programação dinâmica.
+\end{itemize}
+
+\subsection{Arquitetura dos experimentos e escolha metodológica}
+\label{sec:metodologia}
+
+Todas as medições de tempo e memória reportadas neste relatório foram realizadas exclusivamente sobre implementações em C++, pelos seguintes motivos: (i) C++ é a linguagem de maior desempenho disponível no Beecrowd e a mais usada em programação competitiva, de modo que um TLE em C++ não pode ser atribuído à linguagem, mas sim ao algoritmo; (ii) o código C++ compilado com otimização \texttt{-O2} executa operações elementares em poucos ciclos de máquina, o que aproxima o tempo medido do custo assintótico previsto; e (iii) o modelo de memória de C++ permite medir com precisão o pico de memória residente.
+
+Uma das abordagens --- o problema 1088, tanto a força bruta (\texttt{bruto.py}) quanto a divisão e conquista (\texttt{divisaoeconquista.py}) --- foi também prototipada em Python. O protótipo serviu para validação inicial da lógica e prototipagem rápida: a sintaxe concisa permitiu testar a hipótese ``o vencedor depende apenas da paridade do número de inversões'' antes de escrever a versão C++, e os scripts Python continuam sendo usados como oráculo nos testes diferenciais automatizados. O protótipo, contudo, não foi usado na coleta oficial de tempos nem nas submissões de alto desempenho. O interpretador CPython executa cada operação elementar por meio de despacho dinâmico de \emph{bytecode}, com objetos inteiros alocados no \emph{heap} e contagem de referências, o que impõe um \emph{overhead} constante de uma a duas ordens de grandeza em relação ao código nativo. Além disso, o fatiamento de listas (\texttt{lista[:meio]}) cria cópias a cada nível da recursão. Como os limites de tempo do Beecrowd são estritos e o juiz processa arquivos com vários casos de teste, esse \emph{overhead} constante, irrelevante na análise assintótica, é suficiente para produzir TLE mesmo com o algoritmo correto. Medir Python misturaria o efeito do algoritmo com o efeito do interpretador e enfraqueceria a comparação entre técnicas de projeto.
+
+O ambiente experimental foi:
+\begin{itemize}
+  \item \textbf{Hardware:} processador Intel Xeon @ 2,30\,GHz (2 vCPUs, virtualização KVM), caches L1d de 48\,KiB e L2 de 2\,MiB por núcleo, 7,8\,GiB de RAM;
+  \item \textbf{Sistema operacional:} Ubuntu 24.04.5 LTS, núcleo Linux 6.18;
+  \item \textbf{Compilador:} GCC \texttt{g++} 13.3.0, com as flags \texttt{-std=c++17 -O2} em todos os binários;
+  \item \textbf{Medição:} um auxiliar em C (\texttt{bench/medidor.c}) cria o processo com \texttt{fork}/\texttt{exec}, redireciona a entrada de um arquivo, mede o tempo de parede com \texttt{CLOCK\_MONOTONIC} e obtém o pico de memória residente (\texttt{ru\_maxrss}) via \texttt{wait4}; um limite local de tempo encerra execuções longas com \texttt{SIGKILL}. Cada ponto é a mediana de 5 execuções (programas rápidos), de 3 execuções (programas com tempo até alguns segundos) ou de 1 execução (programas com dezenas de segundos). O tempo inclui criação do processo e leitura da entrada, tal como em um juiz online; por isso existe um piso de aproximadamente 1,6\,ms, que corresponde ao custo de iniciar um processo vazio.
+  \item \textbf{Corretude:} antes de qualquer medição, um conjunto de testes diferenciais (\texttt{testes/teste\_diferencial.py}) comparou as saídas das soluções ineficientes (que atuam como oráculos exatos em entradas pequenas) com as das soluções ótimas em centenas de instâncias aleatórias, além dos exemplos dos enunciados. Nenhuma divergência foi encontrada entre soluções exatas.
+\end{itemize}
+
+Os vereditos do Beecrowd apresentados nas tabelas, rotulados como \emph{veredito esperado}, são obtidos comparando o tempo local medido para a instância no limite do enunciado com o limite de tempo do problema, e devem ser confrontados com os vereditos das submissões feitas pela equipe na lista da disciplina no Beecrowd, exigidas pela especificação. As instâncias usadas são: os exemplos dos enunciados do Beecrowd; instâncias sintéticas produzidas pelos geradores em \texttt{geradores/} (com sementes fixas, garantindo reprodutibilidade); e instâncias construídas para estressar casos extremos (permutação invertida, conjuntos de blocos não canônicos, instâncias produzidas pela redução da Seção~\ref{sec:npc}).
+
+O restante do texto está organizado da seguinte forma: a Seção~\ref{sec:parte1} apresenta a Parte~1, com uma subseção por problema; a Seção~\ref{sec:parte2} desenvolve a Parte~2 sobre o problema 1034; a Seção~\ref{sec:conclusao} conclui; o Apêndice~\ref{ap:reproducao} contém o guia de reprodução e o Apêndice~\ref{ap:graficos}, os scripts que geram os gráficos.
+
+%% ======================================================================
+\section{Parte 1: Análise Comparativa de Técnicas de Projeto}
+\label{sec:parte1}
+
+%% ----------------------------------------------------------------------
+\subsection{Problema 1088: Bolhas e Baldes}
+\label{sec:1088}
+
+\subsubsection{Descrição formal do problema}
+
+Dois jogadores, Marcelo e Carlos, recebem uma permutação $\pi = (\pi_1, \pi_2, \ldots, \pi_N)$ do conjunto $\{1, 2, \ldots, N\}$. Os jogadores alternam movimentos e Marcelo sempre começa. Um \emph{movimento} consiste em escolher um índice $i$, $1 \le i < N$, tal que $\pi_i > \pi_{i+1}$ (um par de elementos consecutivos fora de ordem) e trocar $\pi_i$ com $\pi_{i+1}$. O jogador que, na sua vez, não dispõe de movimento possível (isto é, encontra a sequência ordenada) perde.
+
+\begin{itemize}
+  \item \textbf{Entrada:} vários casos de teste; cada caso é uma linha com $N$ ($2 \le N \le 10^5$) seguido dos $N$ elementos da permutação. A entrada termina com uma linha contendo $0$.
+  \item \textbf{Saída:} para cada caso, o nome do vencedor (\texttt{Marcelo} ou \texttt{Carlos}).
+  \item \textbf{Limite de tempo:} 3\,s.
+\end{itemize}
+
+\begin{definicao}[Inversão]
+Um par de índices $(i, j)$ com $i < j$ e $\pi_i > \pi_j$ é uma \emph{inversão} de $\pi$. Denotamos por $\inv(\pi)$ o número de inversões de $\pi$; tem-se $0 \le \inv(\pi) \le \binom{N}{2}$.
+\end{definicao}
+
+O objetivo é determinar o vencedor supondo que o jogo é jogado até o fim. A modelagem a seguir mostra que, surpreendentemente, as escolhas dos jogadores são irrelevantes.
+
+\begin{lema}\label{lem:1088a}
+Todo movimento reduz $\inv(\pi)$ em exatamente uma unidade.
+\end{lema}
+\begin{proof}
+Seja $i$ o índice escolhido, com $\pi_i > \pi_{i+1}$, e seja $\pi'$ a permutação após a troca. Considere um par de valores $\{x, y\}$. Se nenhum dos dois ocupa as posições $i$ ou $i+1$, suas posições não mudam. Se exatamente um deles ocupa a posição $i$ ou $i+1$, digamos $x$, então $y$ está em uma posição $k < i$ ou $k > i+1$, e a posição de $x$ continua do mesmo lado de $k$, pois $x$ apenas se move entre $i$ e $i+1$; logo a ordem relativa do par se mantém. Resta o par $\{\pi_i, \pi_{i+1}\}$, que era uma inversão e deixa de sê-lo. Portanto $\inv(\pi') = \inv(\pi) - 1$.
+\end{proof}
+
+\begin{lema}\label{lem:1088b}
+Se $\inv(\pi) > 0$, então existe um movimento válido.
+\end{lema}
+\begin{proof}
+Por contraposição: se não há índice $i$ com $\pi_i > \pi_{i+1}$, então $\pi_1 < \pi_2 < \cdots < \pi_N$, e pela transitividade $\pi_i < \pi_j$ para todo $i < j$; logo $\inv(\pi) = 0$.
+\end{proof}
+
+\begin{teorema}\label{teo:1088}
+O jogo termina após exatamente $\inv(\pi)$ movimentos, quaisquer que sejam as escolhas dos jogadores. Marcelo vence se, e somente se, $\inv(\pi)$ é ímpar.
+\end{teorema}
+\begin{proof}
+Pelo Lema~\ref{lem:1088a}, cada movimento reduz $\inv$ em uma unidade e, pelo Lema~\ref{lem:1088b}, há movimento enquanto $\inv > 0$; como $\inv \ge 0$, o jogo dura exatamente $\inv(\pi)$ movimentos. Marcelo executa os movimentos de número ímpar ($1, 3, 5, \ldots$). Se $\inv(\pi)$ é ímpar, o último movimento é de Marcelo e Carlos encontra a sequência ordenada, perdendo. Se $\inv(\pi)$ é par (inclusive zero), o último movimento, se houver, é de Carlos, e Marcelo é quem fica sem jogada.
+\end{proof}
+
+O problema se reduz, portanto, a calcular a paridade de $\inv(\pi)$. Essa redução é a chave para as duas soluções a seguir: ambas contam inversões; a diferença está em \emph{como} contam.
+
+\subsubsection{Solução ineficiente: simulação direta com Bubble Sort}
+
+A estratégia ingênua simula o próprio jogo. O Bubble Sort executa, a cada passada, exatamente os movimentos permitidos --- troca de vizinhos fora de ordem --- e, pelo Teorema~\ref{teo:1088}, o número de trocas que executa é $\inv(\pi)$. O programa alterna o jogador a cada troca e, ao final, o autor da última troca é o vencedor; se nenhuma troca ocorre, vence Carlos. O Código~\ref{lst:1088fb} reproduz integralmente a implementação da equipe.
+
+\lstinputlisting[caption={Problema 1088 -- força bruta por simulação com Bubble Sort (\texttt{1088/forcabruta.cpp}).},label={lst:1088fb}]{../1088/forcabruta.cpp}
+
+\paragraph{Análise de complexidade.} Seja $N$ o tamanho do caso. Cada passada do laço externo executa $N - 1$ comparações. Após a $k$-ésima passada, os $k$ maiores elementos ocupam suas posições finais, o que garante no máximo $N - 1$ passadas; a variável \texttt{trocou} permite parar antes.
+\begin{itemize}
+  \item \textbf{Melhor caso} (permutação já ordenada): uma única passada sem trocas, $\Theta(N)$.
+  \item \textbf{Pior caso} (permutação invertida): $\inv(\pi) = N(N-1)/2$; um elemento pequeno se move apenas uma posição para a esquerda por passada, então o valor $1$, na última posição, exige $N - 1$ passadas. Total de comparações: $(N-1)^2 = \Theta(N^2)$, das quais $N(N-1)/2$ resultam em trocas.
+  \item \textbf{Caso médio} (permutação uniforme): o número esperado de inversões é $\mathbb{E}[\inv(\pi)] = \binom{N}{2}\cdot\frac{1}{2} = N(N-1)/4$, pois cada par está invertido com probabilidade $1/2$ por simetria. Como cada troca é uma operação distinta, o tempo é $\Omega(N^2)$; e como há no máximo $N - 1$ passadas, também é $\Oh(N^2)$. Logo o caso médio é $\Theta(N^2)$.
+  \item \textbf{Espaço:} $\Theta(N)$ para o vetor, mais $\Oh(1)$ auxiliar.
+\end{itemize}
+No limite $N = 10^5$, o pior caso realiza cerca de $10^{10}$ comparações e $5 \times 10^9$ trocas. Mesmo a $10^9$ operações simples por segundo --- uma estimativa otimista para código compilado --- isso exige ao menos 5 a 10\,s por caso, acima do limite de 3\,s, e o juiz processa vários casos por arquivo. A implementação tem ainda um custo constante adicional: a cada troca executa \texttt{jogador\_atual = jogadores[flag]}, uma atribuição de \texttt{std::string} que copia os caracteres do nome, onde bastaria inverter um bit.
+
+\subsubsection{Solução ótima: divisão e conquista (contagem de inversões com Merge Sort)}
+
+\paragraph{Justificativa do paradigma.} O número de inversões de um vetor $A$ dividido em metades $E$ (esquerda) e $D$ (direita) se decompõe como
+\begin{equation}\label{eq:inv}
+  \inv(A) = \inv(E) + \inv(D) + \inv(E, D), \qquad \inv(E, D) = \big|\{(x, y) \in E \times D : x > y\}\big|,
+\end{equation}
+pois todo par de índices está inteiramente em $E$, inteiramente em $D$ ou cruza as metades. Os dois primeiros termos são subproblemas idênticos ao original e de metade do tamanho --- a estrutura exata da divisão e conquista. O termo cruzado $\inv(E, D)$ não depende da ordem interna de $E$ e $D$; logo pode ser computado após ordenar cada metade, durante a intercalação (\emph{merge}) do Merge Sort, em tempo linear \cite{kleinberg}.
+
+\begin{algorithm}[H]
+\caption{\textsc{ContaInversões}$(A)$ -- Merge Sort com contagem}\label{alg:mergeinv}
+\KwEntrada{vetor $A[1..n]$ de inteiros distintos}
+\KwSaida{par $(A', c)$, com $A'$ ordenado e $c = \inv(A)$}
+\lIf{$n \le 1$}{\Return $(A, 0)$}
+$m \gets \lfloor n/2 \rfloor$\;
+$(E, c_E) \gets$ \textsc{ContaInversões}$(A[1..m])$; $(D, c_D) \gets$ \textsc{ContaInversões}$(A[m+1..n])$\;
+$c \gets c_E + c_D$; $i \gets 1$; $j \gets 1$; $R \gets$ vetor vazio\;
+\While{$i \le |E|$ \textbf{and} $j \le |D|$}{
+  \eIf{$E[i] \le D[j]$}{acrescenta $E[i]$ a $R$; $i \gets i + 1$\;}
+  {acrescenta $D[j]$ a $R$; $c \gets c + (|E| - i + 1)$\tcp*{$D[j]$ é menor que $E[i..|E|]$}
+   $j \gets j + 1$\;}
+}
+acrescenta $E[i..|E|]$ e $D[j..|D|]$ a $R$\;
+\Return $(R, c)$\;
+\end{algorithm}
+
+\paragraph{Demonstração de corretude.} A prova é por indução forte em $n$, com um invariante de laço para a intercalação.
+
+\emph{Base:} para $n \le 1$ não há pares, $\inv(A) = 0$, e o vetor está ordenado.
+
+\emph{Passo:} por hipótese de indução, $E$ e $D$ estão ordenados e $c_E = \inv(E[\cdot])$, $c_D = \inv(D[\cdot])$ (calculados sobre as metades originais; ordenar não altera $\inv(E, D)$, que é uma propriedade dos conjuntos). Pela Equação~\eqref{eq:inv}, basta mostrar que o laço soma exatamente $\inv(E, D)$. Considere o invariante:
+
+\begin{quote}
+\textbf{(INV)} No início de cada iteração, $R$ contém os $i - 1 + j - 1$ menores elementos de $E \cup D$ em ordem crescente, e $c - c_E - c_D$ é igual ao número de pares cruzados $(x, y)$ com $y \in D[1..j-1]$ e $x > y$.
+\end{quote}
+
+\emph{Inicialização:} $i = j = 1$, $R$ vazio e $c = c_E + c_D$; ambas as afirmações valem trivialmente.
+
+\emph{Manutenção:} se $E[i] \le D[j]$, $E[i]$ é o menor elemento restante (pois $E$ e $D$ estão ordenados) e é acrescentado a $R$; nenhum elemento de $D$ é consumido e o contador não muda. Caso contrário, $D[j] < E[i] \le E[i+1] \le \cdots \le E[|E|]$, de modo que $D[j]$ forma inversão com exatamente os $|E| - i + 1$ elementos ainda não consumidos de $E$; os elementos já consumidos $E[1..i-1]$ são menores que $D[j]$, pois foram colocados em $R$ antes dele e (INV) garante a ordem. O contador aumenta exatamente desse valor, e $D[j]$ é o menor elemento restante.
+
+\emph{Término:} quando uma das metades se esgota, se restam elementos em $D$, eles são maiores que todos os de $E$ e não formam inversões; se restam elementos em $E$, todas as suas inversões com elementos de $D$ já foram contadas no momento em que cada $D[j]$ foi consumido. Logo $c = c_E + c_D + \inv(E, D) = \inv(A)$, e $R$ está ordenado.
+
+\paragraph{Código-fonte.} O Código~\ref{lst:1088dc} é a implementação da equipe. Observe o uso de \texttt{long long} no contador: no pior caso $\inv(\pi) = \binom{10^5}{2} \approx 5 \times 10^9 > 2^{31} - 1$, o que estouraria um \texttt{int} de 32 bits.
+
+\lstinputlisting[caption={Problema 1088 -- divisão e conquista (\texttt{1088/divisaoeconquista.cpp}).},label={lst:1088dc}]{../1088/divisaoeconquista.cpp}
+
+\paragraph{Análise assintótica.} Seja $T(n)$ o tempo para um vetor de tamanho $n$. A divisão copia as metades em $\Theta(n)$, a intercalação é $\Theta(n)$ e há duas chamadas de tamanhos $\lfloor n/2 \rfloor$ e $\lceil n/2 \rceil$:
+\[
+T(n) = T(\lfloor n/2 \rfloor) + T(\lceil n/2 \rceil) + \Theta(n), \qquad T(1) = \Theta(1).
+\]
+Pelo Teorema Mestre (caso 2, com $a = 2$, $b = 2$, $f(n) = \Theta(n) = \Theta(n^{\log_b a})$), $T(n) = \Theta(n \log n)$ no melhor, médio e pior caso, pois o trabalho independe da disposição dos dados. Alternativamente, a árvore de recursão tem $\lceil \log_2 n \rceil$ níveis e cada nível processa $n$ elementos no total. Quanto ao espaço, a implementação aloca vetores novos em cada chamada: em um caminho raiz--folha coexistem vetores de tamanhos $n, n/2, n/4, \ldots$, o que dá pico $\Theta(n)$ ($\le 4n$ inteiros, considerando entrada e resultado de cada nível), mais $\Theta(\log n)$ de pilha. O volume total alocado ao longo da execução é $\Theta(n \log n)$, o que tem impacto constante, mas não assintótico, no tempo.
+
+\subsubsection{Evidência empírica e análise experimental}
+
+\input{tabelas/t1088}
+
+A Tabela~\ref{tab:1088} e a Figura~\ref{fig:1088} confirmam a análise. Em escala log--log, a curva da força bruta tem inclinação próxima de 2 (cada aumento de $10\times$ em $N$ multiplica o tempo por cerca de $100$), enquanto a curva da divisão e conquista tem inclinação próxima de 1. No limite do enunciado ($N = 10^5$), a força bruta levou 30,5\,s para um \emph{único} caso aleatório, contra 27,0\,ms da divisão e conquista, um \emph{speedup} de cerca de $1\,130\times$. Entre $N = 5 \times 10^4$ e $N = 10^5$, o tempo da força bruta foi multiplicado por $4{,}2$, próximo do fator $4$ previsto por $\Theta(N^2)$ ao dobrar $N$. O limite de 3\,s é ultrapassado já entre $N = 2 \times 10^4$ (1,2\,s) e $N = 5 \times 10^4$ (7,2\,s), bem antes do limite do enunciado. A memória das duas abordagens fica entre 3,6 e 6,0\,MB, dominada pelo próprio processo, coerente com $\Theta(N)$ para ambas. A Tabela~\ref{tab:1088escala} mostra que o custo normalizado $\mathrm{ns}/(N \log_2 N)$ da divisão e conquista se estabiliza em cerca de 10,9\,ns para $N \ge 10^6$, a assinatura de $\Theta(N \log N)$; para $N$ menores, o custo fixo de criação do processo e de leitura infla essa razão.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\textwidth]{figs/fig_1088.pdf}
+  \caption{Problema 1088: tempo de execução em função de $N$ (escalas logarítmicas). A linha tracejada marca o limite de tempo de 3\,s.}
+  \label{fig:1088}
+\end{figure}
+
+\input{tabelas/t1088b}
+
+\subsubsection{Lições aprendidas}
+\label{sec:1088licoes}
+
+\begin{enumerate}
+  \item \textbf{Modelar antes de otimizar.} O ganho decisivo não veio de otimizar a simulação, mas do Teorema~\ref{teo:1088}, que transformou um jogo de dois jogadores em uma contagem. Sem essa observação, nenhuma das duas soluções seria justificável.
+  \item \textbf{A força bruta é sensível à entrada, a divisão e conquista não.} A Tabela~\ref{tab:1088tipos} mostra que o Bubble Sort varia de milissegundos (vetor ordenado ou quase ordenado, quando chega a ser mais rápido que o Merge Sort) a mais de 30\,s (vetor aleatório ou invertido). O Merge Sort varia pouco, de 15 a 27\,ms, apenas por efeitos de predição de desvios na intercalação. Testar apenas entradas aleatórias pequenas ou quase ordenadas esconderia o pior caso; um arquivo do juiz com 20 casos máximos levaria cerca de 10 minutos com a força bruta e 0,37\,s com a divisão e conquista.
+  \item \textbf{Cache e alocação.} Apesar de quadrático, o Bubble Sort percorre o vetor sequencialmente, o que favorece a pré-busca da cache; o vetor de $10^5$ inteiros (400\,KB) cabe nas caches L2. Seu custo é dominado pelo número de operações e pela atribuição de \texttt{std::string} a cada troca. Já a implementação de Merge Sort da equipe aloca $\Theta(n \log n)$ bytes ao longo da execução, ao copiar as metades em cada chamada. Uma versão com um único vetor auxiliar pré-alocado reduziria a constante, sem mudar a classe assintótica.
+  \item \textbf{A pergunta certa permite ir além do paradigma.} Como só a \emph{paridade} de $\inv(\pi)$ importa, e a paridade de uma permutação é $(N - c(\pi)) \bmod 2$, onde $c(\pi)$ é o número de ciclos disjuntos (toda permutação com $c$ ciclos é produto de $N - c$ transposições), o problema admite solução em $\Theta(N)$ (\texttt{1088/ciclos.cpp}). A Tabela~\ref{tab:1088ciclos} compara essa extensão com a divisão e conquista. No limite do problema, ambas são dominadas pela leitura da entrada; para $N$ grande, a solução linear é mais rápida. Isso ilustra que o limite inferior $\Omega(n \log n)$ para \emph{ordenar} por comparações não se aplica a \emph{calcular a paridade}, uma pergunta mais fraca.
+  \item \textbf{Prototipagem em Python.} O protótipo validou rapidamente o Teorema~\ref{teo:1088} nos exemplos do enunciado e continua útil como oráculo nos testes diferenciais. Ele não substitui a versão C++ para submissão, pelo \emph{overhead} constante discutido na Seção~\ref{sec:metodologia}.
+\end{enumerate}
+
+%% ----------------------------------------------------------------------
+\subsection{Problema 2095: Guerra}
+\label{sec:2095}
+
+\subsubsection{Descrição formal do problema}
+
+A Nlogônia e a Quadradônia travam uma guerra disputada em $S$ batalhas individuais; cada soldado participa de exatamente uma batalha. Em cada batalha vence o soldado de maior habilidade; habilidades iguais resultam em empate, que não conta para nenhum lado. A ordem dos soldados da Quadradônia é fixa e conhecida; a rainha da Nlogônia pode escolher a ordem dos seus.
+
+\begin{itemize}
+  \item \textbf{Entrada:} um inteiro $S$ ($1 \le S \le 10^5$); uma linha com as habilidades $q_1, \ldots, q_S$ da Quadradônia, na ordem das batalhas; uma linha com as habilidades $g_1, \ldots, g_S$ da Nlogônia, em ordem arbitrária ($1 \le q_i, g_i \le 10^9$).
+  \item \textbf{Saída:} o número máximo de batalhas que a Nlogônia pode vencer.
+  \item \textbf{Limite de tempo:} 1\,s.
+\end{itemize}
+
+\paragraph{Formulação.} Procura-se uma bijeção $\sigma : \{1, \ldots, S\} \to \{1, \ldots, S\}$ (o soldado $g_{\sigma(i)}$ enfrenta $q_i$) que maximize
+\[
+  V(\sigma) = \big|\{\, i : g_{\sigma(i)} > q_i \,\}\big|.
+\]
+Equivalentemente, trata-se de um emparelhamento máximo no grafo bipartido $H = (Q \cup G, F)$ com aresta $(q, g) \in F$ se, e somente se, $g > q$. Como a vizinhança de cada $g$ é um prefixo de $Q$ ordenado (todos os $q < g$), o grafo tem estrutura de \emph{grafo de limiar}, o que torna desnecessários algoritmos gerais de emparelhamento, como Hopcroft--Karp.
+
+\subsubsection{Solução ineficiente: enumeração de permutações}
+
+A estratégia ingênua testa todas as ordens possíveis da Nlogônia com \texttt{std::next\_permutation} e, para cada uma, conta as vitórias em $\Theta(S)$. A implementação ordena o vetor inicialmente (exigência de \texttt{next\_permutation} para percorrer todas as permutações) e interrompe a busca se encontrar $S$ vitórias, o máximo possível (Código~\ref{lst:2095br}).
+
+\lstinputlisting[caption={Problema 2095 -- força bruta por permutações (\texttt{2095/bruta.cpp}).},label={lst:2095br}]{../2095/bruta.cpp}
+
+\paragraph{Análise de complexidade.} Se as habilidades da Nlogônia são distintas, há $S!$ permutações; com repetições, \texttt{next\_permutation} enumera apenas as $S!/\prod_v m_v!$ permutações distintas do multiconjunto, onde $m_v$ é a multiplicidade do valor $v$. Cada permutação custa $\Theta(S)$ para avaliar e $\Oh(S)$ (amortizado $\Oh(1)$) para gerar a próxima.
+\begin{itemize}
+  \item \textbf{Pior e caso médio} (valores distintos, sem vitória total): $\Theta(S! \cdot S)$.
+  \item \textbf{Melhor caso:} se a primeira permutação (ordem crescente) já vence todas as batalhas, a busca para após $\Theta(S)$ passos, mais $\Theta(S \log S)$ da ordenação.
+  \item \textbf{Espaço:} $\Theta(S)$.
+\end{itemize}
+Pela fórmula de Stirling, $\log_{10}(S!) \approx S \log_{10}(S/e) + \tfrac12\log_{10}(2\pi S)$; para $S = 10^5$, $S! \approx 10^{456\,573}$. Mesmo $S = 20$ já exigiria $20! \cdot 20 \approx 4{,}9 \times 10^{19}$ operações, ou mais de mil anos a $10^9$ operações por segundo. O TLE é inevitável para qualquer instância não trivial.
+
+\paragraph{Variante intermediária $\Oh(S^2)$.} Para separar o efeito da \emph{escolha gulosa} do efeito da \emph{ordenação}, foi implementada uma variante (\texttt{2095/quadratica.cpp}) que usa o mesmo critério guloso da solução ótima, mas localiza o vencedor por busca linear: para cada soldado da Quadradônia, em ordem crescente, percorre todo o exército da Nlogônia em busca do menor soldado ainda livre que o vença. A complexidade é $\Theta(S^2)$ comparações e $\Theta(S)$ espaço; no limite, $10^{10}$ comparações também produzem TLE.
+
+\subsubsection{Solução ótima: algoritmo guloso com ordenação}
+
+\paragraph{Justificativa do paradigma.} Intuitivamente, a Nlogônia deve vencer os adversários mais fracos usando, para cada um, o soldado mais fraco capaz de vencê-lo, e sacrificar seus soldados mais fracos contra os adversários mais fortes. Isso sugere a escolha gulosa a seguir.
+
+\begin{algorithm}[H]
+\caption{\textsc{GuerraGulosa}$(q, g)$}\label{alg:guerra}
+\KwEntrada{vetores $q[1..S]$ (Quadradônia) e $g[1..S]$ (Nlogônia)}
+\KwSaida{número máximo de vitórias da Nlogônia}
+ordena $q$ e $g$ em ordem crescente\;
+$j \gets 1$; $v \gets 0$\tcp*{$q[j]$: adversário mais fraco ainda não vencido}
+\For{$i \gets 1$ \KwTo $S$}{
+  \If{$g[i] > q[j]$}{$v \gets v + 1$; $j \gets j + 1$\tcp*{$g[i]$ vence $q[j]$}}
+  \tcp{caso contrário, $g[i]$ não vence ninguém ainda disponível e é sacrificado}
+}
+\Return $v$\;
+\end{algorithm}
+
+\paragraph{Demonstração de otimalidade (argumento de troca).} Sem perda de generalidade, suponha $q_1 \le \cdots \le q_S$ e $g_1 \le \cdots \le g_S$, já que reordenar não muda o valor ótimo; a ordem das batalhas é irrelevante, pois $\sigma$ é livre. Representamos uma solução como um emparelhamento parcial $P$ de pares vencedores $(g, q)$ com $g > q$; os demais soldados são pareados arbitrariamente em derrotas ou empates.
+
+\begin{lema}[Descarte]\label{lem:descarte}
+Se $g_1 \le q_1$, então $g_1$ não vence nenhum adversário, e o valor ótimo da instância é igual ao valor ótimo da instância sem $g_1$ (com $g_1$ pareado com o adversário mais forte que sobrar).
+\end{lema}
+\begin{proof}
+Como $q_1$ é o menor adversário, $g_1 \le q_1 \le q_k$ para todo $k$, logo $g_1$ não participa de nenhuma vitória em qualquer solução.
+\end{proof}
+
+\begin{lema}[Escolha gulosa]\label{lem:escolha}
+Se $g_1 > q_1$, existe uma solução ótima que contém o par $(g_1, q_1)$.
+\end{lema}
+\begin{proof}
+Seja $P^\ast$ uma solução ótima. Analisam-se os casos:
+\begin{enumerate}
+  \item $(g_1, q_1) \in P^\ast$: nada a fazer.
+  \item $(g_1, q_x) \in P^\ast$ e $(g', q_1) \in P^\ast$, com $x \ne 1$: troca-se para $(g_1, q_1)$ e $(g', q_x)$. O primeiro par é vitória por hipótese; o segundo também, pois $g' \ge g_1 > q_x$. O número de vitórias se mantém.
+  \item $(g_1, q_x) \in P^\ast$ e $q_1$ não é vencido: substitui-se $(g_1, q_x)$ por $(g_1, q_1)$, que é vitória; $q_x$ passa a não ser vencido. O total se mantém.
+  \item $g_1$ não vence e $(g', q_1) \in P^\ast$: substitui-se $(g', q_1)$ por $(g_1, q_1)$, liberando $g'$. O total se mantém.
+  \item $g_1$ não vence e $q_1$ não é vencido: acrescentar $(g_1, q_1)$ aumentaria o total, contradizendo a otimalidade de $P^\ast$. Este caso não ocorre.
+\end{enumerate}
+Em todos os casos possíveis, obtém-se uma solução ótima que contém $(g_1, q_1)$.
+\end{proof}
+
+\begin{teorema}
+O Algoritmo~\ref{alg:guerra} devolve o número máximo de vitórias.
+\end{teorema}
+\begin{proof}
+Por indução em $S$. Para $S = 0$ a resposta é $0$. Para $S \ge 1$, o algoritmo examina $g_1$. Se $g_1 \le q_1$, pelo Lema~\ref{lem:descarte} o ótimo coincide com o da instância $(q, g_2..g_S)$ com um adversário a mais que é sempre derrotado. Se $g_1 > q_1$, pelo Lema~\ref{lem:escolha} existe ótimo com $(g_1, q_1)$, e o restante desse ótimo é uma solução da subinstância $(q_2..q_S,\ g_2..g_S)$; se não fosse ótimo nela, trocá-lo por um melhor melhoraria a solução global (subestrutura ótima). Logo $\opt = 1 + \opt(\text{subinstância})$. O laço implementa exatamente essa recursão: o índice $j$ aponta para o menor adversário ainda não vencido, e cada $g[i]$ é o menor soldado restante. Por hipótese de indução, o laço resolve otimamente a subinstância.
+\end{proof}
+
+O laço também admite o invariante: \emph{ao fim da iteração $i$, $v = j - 1$ é o número máximo de vitórias que se consegue usando apenas $g_1, \ldots, g_i$, e essas vitórias podem ser tomadas sobre $q_1, \ldots, q_{j-1}$.} Esse invariante decorre diretamente dos dois lemas.
+
+\lstinputlisting[caption={Problema 2095 -- solução gulosa com ordenação (\texttt{2095/gulosa.cpp}).},label={lst:2095gu}]{../2095/gulosa.cpp}
+
+\paragraph{Análise assintótica.} As duas ordenações custam $\Theta(S \log S)$ (introsort de \texttt{std::sort}, também no pior caso); o laço é $\Theta(S)$, pois $i$ e $j$ só avançam. Total: $\Theta(S \log S)$ de tempo e $\Theta(S)$ de espaço. Em relação à variante quadrática, a ordenação de $g$ permite que a busca do ``menor vencedor disponível'' seja substituída por um ponteiro monotônico. Esse é o mesmo ganho, de $\Theta(S^2)$ para $\Theta(S \log S)$, que separa a ordenação por inserção do Merge Sort.
+
+\subsubsection{Evidência empírica e análise experimental}
+
+\input{tabelas/t2095}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\textwidth]{figs/fig_2095.pdf}
+  \caption{Problema 2095: tempo em função de $S$ para as três estratégias (escalas logarítmicas). A linha tracejada marca o limite de tempo de 1\,s.}
+  \label{fig:2095}
+\end{figure}
+
+A Tabela~\ref{tab:2095} e a Figura~\ref{fig:2095} separam claramente três classes de crescimento. A enumeração acompanha o crescimento fatorial: de $S = 11$ (392\,ms) para $S = 12$ (4,98\,s), o tempo é multiplicado por $12{,}7$, e de $S = 12$ para $S = 13$ (68,9\,s), por $13{,}8$, próximos dos fatores $13{,}1$ e $14{,}1$ previstos pela razão $(S+1)^2/S$ entre os custos $\Theta(S!\cdot S)$ consecutivos. O limite de 1\,s é ultrapassado em $S = 12$. A variante quadrática cruza o limite entre $S = 10^4$ (177\,ms) e $S = 3 \times 10^4$ (2,18\,s) e leva 25,3\,s em $S = 10^5$. Entre $10^4$ e $3 \times 10^4$ o tempo cresceu $12{,}3\times$, acima do fator $9$ teórico: nesse ponto os vetores percorridos a cada busca linear (cerca de 120\,KB) deixam de caber na cache L1 de 48\,KB. O algoritmo guloso resolve $S = 10^5$ em 19,7\,ms, cerca de $1\,280\times$ mais rápido que a variante quadrática, e escala até $S = 3 \times 10^6$ em 607\,ms. De $10^6$ para $3 \times 10^6$, o tempo cresceu $2{,}9\times$, compatível com o fator $3 \cdot \log(3\times10^6)/\log(10^6) \approx 3{,}2$ de $\Theta(S \log S)$.
+
+\subsubsection{Lições aprendidas}
+
+\begin{enumerate}
+  \item \textbf{Crescimento fatorial inviabiliza a força bruta já em entradas minúsculas.} O limite prático da enumeração ficou em $S \approx 12$, quatro ordens de grandeza abaixo do limite do problema. Nenhuma otimização de constante (poda por \texttt{melhor == n}, E/S rápida) altera esse quadro.
+  \item \textbf{O critério guloso precisa de prova.} A escolha ``vencer o mais fraco com o menor vencedor possível'' parece óbvia, mas variações plausíveis falham. Por exemplo, ``enfrentar cada adversário com o soldado mais forte disponível'' desperdiça soldados fortes contra adversários fracos. O argumento de troca dos Lemas~\ref{lem:descarte} e~\ref{lem:escolha} é o que garante o veredito AC, e não WA.
+  \item \textbf{A ordenação é uma técnica de projeto.} A variante $\Oh(S^2)$ usa a mesma escolha gulosa e dá a resposta correta, mas leva cerca de 25\,s no limite. A estrutura de dados (vetor ordenado e ponteiro monotônico) é parte inseparável do algoritmo eficiente.
+  \item \textbf{Memória e cache.} A solução ótima percorre dois vetores sequencialmente, com acesso perfeitamente previsível. A variante quadrática percorre o vetor inteiro $S$ vezes; os $400$\,KB do vetor de \texttt{int} cabem nas caches de nível 2, de modo que o gargalo é o número de comparações, não a memória.
+\end{enumerate}
+
+%% ----------------------------------------------------------------------
+\subsection{Problema 1034: Festival de Estátuas de Gelo}
+\label{sec:1034}
+
+\subsubsection{Descrição formal do problema}
+
+Um artista precisa de um bloco de gelo de comprimento $M$, que deve ser montado justapondo blocos de comprimentos disponíveis $A = \{a_1, \ldots, a_N\}$, com quantidade ilimitada de cada tamanho. O bloco de comprimento $1$ sempre está disponível. Deseja-se o número mínimo de blocos cuja soma dos comprimentos seja exatamente $M$.
+
+\begin{itemize}
+  \item \textbf{Entrada:} um inteiro $T$ (número de instâncias); para cada instância, $N$ e $M$ ($1 \le N \le 25$, $1 \le M \le 10^6$) seguidos de $a_1, \ldots, a_N$ ($1 \le a_i \le 100$, com $1 \in A$).
+  \item \textbf{Saída:} para cada instância, o número mínimo de blocos.
+  \item \textbf{Limite de tempo:} 3\,s (para o arquivo inteiro, com várias instâncias).
+\end{itemize}
+
+\paragraph{Formulação como programa inteiro.}
+\begin{equation}\label{eq:pli}
+  \opt(A, M) = \min \Big\{ \textstyle\sum_{i=1}^{N} x_i \;:\; \sum_{i=1}^{N} a_i x_i = M,\ x_i \in \mathbb{Z}_{\ge 0} \Big\}.
+\end{equation}
+Como $1 \in A$, a solução $x = (M \text{ blocos de tamanho } 1)$ é sempre viável; logo $1 \le \opt \le M$. Essa é exatamente a formulação do \emph{Problema do Troco} (\emph{Change-Making Problem}), variante de minimização da Mochila Ilimitada (Seção~\ref{sec:classico}).
+
+\subsubsection{Solução ineficiente: recursão exaustiva sem memoização}
+
+A abordagem ingênua aplica diretamente a definição recursiva do ótimo: para formar o comprimento $r$, escolhe-se o primeiro bloco $b$ de todas as formas possíveis e resolve-se recursivamente o restante $r - b$:
+\begin{equation}\label{eq:rec1034}
+  f(r) = \begin{cases} 0, & r = 0,\\ +\infty, & r < 0,\\ 1 + \min_{b \in A} f(r - b), & r > 0. \end{cases}
+\end{equation}
+
+\begin{observacao}
+No pacote entregue pela equipe, essa implementação estava no arquivo \texttt{1034\_Guloso.cpp}, embora não se trate de uma estratégia gulosa: ela explora \emph{todas} as escolhas. Para evitar ambiguidade, o arquivo foi renomeado para \texttt{1034/1034\_Ingenuo.cpp}, sem alteração de conteúdo, e a heurística gulosa propriamente dita foi implementada em \texttt{1034/1034\_Guloso.cpp} (Seção~\ref{sec:guloso}).
+\end{observacao}
+
+\lstinputlisting[caption={Problema 1034 -- recursão exaustiva sem memoização (\texttt{1034/1034\_Ingenuo.cpp}).},label={lst:1034ing}]{../1034/1034_Ingenuo.cpp}
+
+\paragraph{Análise de complexidade.} Seja $C(r)$ o número de chamadas de \texttt{calculaMinimoExponencial} disparadas por uma chamada com resto $r$. Pela estrutura do código, chamadas com $r \le 0$ retornam imediatamente e, para $r > 0$, o laço chama a função para cada um dos $N$ blocos, inclusive quando $r - b < 0$:
+\begin{equation}\label{eq:chamadas}
+  C(r) = 1 \ \ (r \le 0), \qquad C(r) = 1 + \sum_{b \in A} C(r - b) \ \ (r > 0).
+\end{equation}
+
+\begin{teorema}\label{teo:expo}
+Seja $N \ge 2$ e seja $\rho > 1$ a única raiz real positiva da equação característica $\sum_{b \in A} \rho^{-b} = 1$. Então $C(M) = \Theta(\rho^M)$. Além disso, $\rho \le N$, e portanto $C(M) = \Oh(N^M)$.
+\end{teorema}
+\begin{proof}
+\emph{Existência e unicidade de $\rho$:} a função $\phi(x) = \sum_{b \in A} x^{-b}$ é contínua e estritamente decrescente em $(0, \infty)$, com $\phi(1) = N \ge 2 > 1$ e $\phi(x) \to 0$ quando $x \to \infty$. Logo existe um único $\rho > 1$ com $\phi(\rho) = 1$. Como $\phi(N) \le \sum_{b} N^{-1} = 1$, segue $\rho \le N$.
+
+\emph{Cota superior:} mostremos que $C(r) \le \kappa \rho^{r} - \frac{1}{N-1}$ para todo $r \ge 1 - a_{\max}$, com $\kappa = \frac{N}{N-1}\rho^{a_{\max} - 1}$. Para $1 - a_{\max} \le r \le 0$ tem-se $\rho^r \ge \rho^{1 - a_{\max}}$, logo $\kappa \rho^r - \frac{1}{N-1} \ge \frac{N}{N-1} - \frac{1}{N-1} = 1 = C(r)$. Para $r > 0$, usando a hipótese de indução nos valores $r - b \ge 1 - a_{\max}$:
+\[
+C(r) = 1 + \sum_{b \in A} C(r-b) \le 1 + \sum_{b \in A}\Big(\kappa\rho^{r-b} - \tfrac{1}{N-1}\Big)
+      = 1 + \kappa\rho^{r}\underbrace{\textstyle\sum_{b}\rho^{-b}}_{=1} - \tfrac{N}{N-1}
+      = \kappa\rho^r - \tfrac{1}{N-1}.
+\]
+\emph{Cota inferior:} com $\kappa' = \frac{N}{N-1}$ e a mesma indução, agora com desigualdades invertidas (para $r \le 0$, $\kappa'\rho^r - \frac{1}{N-1} \le \frac{N}{N-1} - \frac{1}{N-1} = 1$), obtém-se $C(r) \ge \frac{N}{N-1}\rho^r - \frac{1}{N-1} \ge \rho^r$ para $r \ge 1$.
+Portanto $\rho^M \le C(M) \le \kappa\rho^M$, isto é, $C(M) = \Theta(\rho^M)$.
+\end{proof}
+
+Cada chamada executa $\Theta(N)$ trabalho local, sem contar as subchamadas, mas esse custo já está contabilizado em $C$, pois cada iteração do laço gera uma chamada. Assim, o tempo é $\Theta(C(M)) = \Theta(\rho^M)$, exponencial no \emph{valor} de $M$. Por exemplo: para $A = \{1, 2\}$, $\rho = \varphi \approx 1{,}618$ (razão áurea, pois $C$ satisfaz uma recorrência de Fibonacci); para $A = \{1, 5\}$, $\rho \approx 1{,}325$; para $A = \{1, 2, 3\}$, $\rho \approx 1{,}839$ (constante tribonacci). Não há distinção relevante entre melhor e pior caso: a árvore de recursão é explorada integralmente, pois não há poda. O \textbf{espaço} é $\Theta(M)$ na pilha de execução, já que a cadeia de chamadas que subtrai sempre o bloco $1$ tem profundidade $M$; para $M = 10^6$, isso excede a pilha padrão de 8\,MB e o programa termina com falha de segmentação (veredito \emph{Runtime Error}) antes mesmo de esgotar o tempo; com $M = 10^5$ a profundidade ainda cabe na pilha e o que se observa é TLE.
+
+\subsubsection{Solução ótima: programação dinâmica \emph{bottom-up}}
+
+\paragraph{Justificativa do paradigma.} A recursão~\eqref{eq:rec1034} resolve repetidamente os mesmos subproblemas: $f(r)$ depende apenas de $r$, mas é recalculado $\Theta(\rho^{M - r})$ vezes. Há apenas $M + 1$ subproblemas distintos ($r = 0, \ldots, M$) --- \emph{subproblemas sobrepostos} --- e a solução ótima de cada um é composta de soluções ótimas de subproblemas menores --- \emph{subestrutura ótima}. São as duas condições para a programação dinâmica \cite{clrs}.
+
+\begin{lema}[Subestrutura ótima]\label{lem:subestrutura}
+Para $r > 0$, se $X$ é um multiconjunto ótimo de blocos com soma $r$ e $b \in X$, então $X \setminus \{b\}$ é ótimo para $r - b$.
+\end{lema}
+\begin{proof}
+Se existisse $Y$ com soma $r - b$ e $|Y| < |X| - 1$, então $Y \cup \{b\}$ teria soma $r$ e $|Y| + 1 < |X|$ blocos, contradizendo a otimalidade de $X$ (argumento ``recortar e colar'').
+\end{proof}
+
+\begin{teorema}\label{teo:pd}
+Defina $dp[0] = 0$ e, para $1 \le i \le M$, $dp[i] = 1 + \min\{dp[i - b] : b \in A,\ b \le i\}$. Então $dp[i] = \opt(A, i)$ para todo $0 \le i \le M$.
+\end{teorema}
+\begin{proof}
+Por indução forte em $i$. Para $i = 0$, o multiconjunto vazio é a única solução. Para $i > 0$: ($\le$) para cada $b \le i$, uma solução ótima de $i - b$, de tamanho $dp[i-b]$ por hipótese, acrescida de $b$, é solução de $i$; logo $\opt(i) \le dp[i]$. ($\ge$) Uma solução ótima de $i$ contém algum bloco $b \le i$ e, pelo Lema~\ref{lem:subestrutura}, $\opt(i) = 1 + \opt(i - b) = 1 + dp[i - b] \ge dp[i]$. Como $1 \in A$, o mínimo é sempre sobre um conjunto não vazio, e $dp[i] \le i$ é finito.
+\end{proof}
+
+O laço do Código~\ref{lst:1034pd} preenche a tabela em ordem crescente de $i$, o que mantém o \textbf{invariante}: \emph{no início da iteração $i$, $dp[0..i-1]$ contém os valores ótimos e $dp[i..M]$ contém o sentinela $10^9$}. Como $dp[i]$ depende apenas de índices menores, a ordem \emph{bottom-up} é válida. O sentinela $10^9$ não provoca estouro, pois $10^9 + 1 < 2^{31} - 1$.
+
+\lstinputlisting[caption={Problema 1034 -- programação dinâmica bottom-up (\texttt{1034/1034\_PD.cpp}).},label={lst:1034pd}]{../1034/1034_PD.cpp}
+
+\paragraph{Análise assintótica.} O laço duplo executa $M \cdot N$ iterações de custo $\Oh(1)$: tempo $\Theta(N \cdot M)$ por instância e $\Theta\big(\sum_t N_t M_t\big)$ para o arquivo. No limite do enunciado, $25 \times 10^6 = 2{,}5 \times 10^7$ operações por instância. O espaço é $\Theta(M)$ para a tabela, ou seja, $4(M+1)$ bytes, cerca de $4$\,MB para $M = 10^6$, mais $\Theta(N)$ para os blocos. A diferença em relação à recursão é, portanto, de $\Theta(\rho^M)$ para $\Theta(NM)$: de exponencial para linear \emph{no valor} de $M$. A Seção~\ref{sec:pseudo} mostra que esse ``linear no valor'' ainda é exponencial no \emph{tamanho} da entrada.
+
+\subsubsection{Evidência empírica e análise experimental}
+
+\input{tabelas/t1034ing}
+
+A Tabela~\ref{tab:1034ing} confirma o Teorema~\ref{teo:expo}: para cada conjunto, o tempo é multiplicado por $\rho$ a cada unidade de $M$. Por exemplo, com $A = \{1, 2\}$, de $M = 42$ para $M = 45$ o tempo passa de 2,76\,s para 11,66\,s ($4{,}22\times$, contra $\varphi^3 \approx 4{,}24$ previsto). O custo por chamada é estável, entre 1,3 e 2,0\,ns, de modo que $C(M)$ prevê o tempo com precisão. Os conjuntos $\{1, 2\}$ e $\{1, 3, 4\}$ têm a mesma raiz $\varphi$, pois $x^4 - x^3 - x - 1 = (x^2 - x - 1)(x^2 + 1)$, e de fato suas curvas praticamente se sobrepõem na Figura~\ref{fig:1034ing}; para $\{1, 5\}$, $\rho$ é o número plástico, raiz de $x^3 = x + 1$. A Tabela~\ref{tab:1034limite} mostra o efeito nas instâncias de interesse. Os \emph{dois exemplos do próprio enunciado} já estouram o limite local de 30\,s (estimativas de horas a dias). Para $M$ entre $10^3$ e $10^5$, as estimativas superam $10^{95}$\,s. Para $M = 10^6$, a recursão termina com estouro de pilha (RE). A PD resolve todas essas instâncias em no máximo 56\,ms. A Tabela~\ref{tab:1034N} mostra que o tempo da PD cresce com $N$ para $M$ fixo. O custo por atualização não é perfeitamente constante (entre 0,9 e 3,1\,ns), porque o desvio condicional do mínimo é mais ou menos previsível conforme o conjunto de blocos, e porque para $N$ pequeno o piso de medição domina.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\textwidth]{figs/fig_1034_ingenuo.pdf}
+  \caption{Problema 1034: tempo da recursão ingênua em função de $M$ para cinco conjuntos de blocos (escala logarítmica no eixo vertical). As retas confirmam o crescimento $\Theta(\rho^M)$; a inclinação de cada reta é $\log \rho$. A linha tracejada marca 3\,s.}
+  \label{fig:1034ing}
+\end{figure}
+
+\input{tabelas/t1034pdN}
+
+\subsubsection{Lições aprendidas}
+
+\begin{enumerate}
+  \item \textbf{Memoização é a diferença entre exponencial e polinomial no valor.} A recursão e a PD calculam a mesma Equação~\eqref{eq:rec1034}; a única diferença é armazenar $f(r)$. Esse armazenamento reduz $\Theta(\rho^M)$ chamadas a $\Theta(NM)$ operações.
+  \item \textbf{A recursão profunda falha por memória antes de falhar por tempo.} Com $M$ grande, a recursão ingênua não chega a esgotar o tempo: estoura a pilha. A versão \emph{bottom-up} elimina a recursão e, com ela, esse modo de falha; uma versão \emph{top-down} com memoização teria o mesmo problema de profundidade.
+  \item \textbf{Constantes ocultas na PD.} O laço interno acessa $dp[i - b]$ para $b \le 100$, isto é, a no máximo $400$ bytes antes de $dp[i]$; essa janela permanece na cache L1 durante toda a varredura, o que explica a vazão de $3 \times 10^8$ a $10^9$ atualizações por segundo observada nas medições (Tabelas~\ref{tab:1034N} e~\ref{tab:1034bits}). Por outro lado, a implementação usa \texttt{cin} sem \texttt{sync\_with\_stdio(false)} e \texttt{endl}, que força \emph{flush} a cada linha. Isso é irrelevante aqui, mas seria custoso com muitas instâncias pequenas.
+  \item \textbf{Troca entre tempo e espaço.} A PD troca tempo exponencial por espaço $\Theta(M)$. Para $M = 2^{27}$ a tabela já ocupa mais de $500$\,MB (Tabela~\ref{tab:1034bits}), o que mostra que, em instâncias com números grandes, o recurso que se esgota primeiro pode ser a memória.
+\end{enumerate}
+
+%% ======================================================================
+\section{Parte 2: Redução Polinomial e NP-Completude (Problema 1034)}
+\label{sec:parte2}
+
+A Parte~1 mostrou que a PD resolve o problema 1034 dentro do limite de tempo. Esta seção explica por que esse sucesso não contradiz o fato de o problema ser NP-difícil: a PD é \emph{pseudo-polinomial}, e o enunciado do Beecrowd restringe os números a valores pequenos.
+
+\subsection{Análise de complexidade teórica e pseudo-polinomialidade}
+\label{sec:pseudo}
+
+\paragraph{Tamanho da entrada.} Em complexidade computacional, o custo de um algoritmo é medido em função do tamanho $|x|$ da \emph{codificação} da entrada, e não dos valores numéricos nela contidos \cite{garey,sipser}. Uma instância do problema 1034 é codificada pelos números $N, M, a_1, \ldots, a_N$ em binário (ou decimal, que difere apenas por fator constante), de modo que
+\[
+  |x| = \Theta\Big(\log N + \log M + \sum_{i=1}^{N} \log a_i\Big).
+\]
+Seja $k = \lceil \log_2 (M + 1) \rceil$ o número de bits de $M$. Então $M = \Theta(2^k)$ e $|x| = \Theta(k + N \log a_{\max})$.
+
+\begin{definicao}[Algoritmo pseudo-polinomial \cite{garey}]
+Seja $\mathrm{Max}(x)$ o maior número que aparece na instância $x$. Um algoritmo é \emph{pseudo-polinomial} se seu tempo é limitado por um polinômio em $|x|$ e $\mathrm{Max}(x)$, ou seja, é polinomial quando os números são escritos em unário.
+\end{definicao}
+
+\begin{teorema}\label{teo:pseudo}
+A PD do Código~\ref{lst:1034pd} é pseudo-polinomial e não é polinomial: seu tempo é $\Theta(N \cdot M) = \Theta(N \cdot 2^{k})$, exponencial no número de bits de $M$.
+\end{teorema}
+\begin{proof}
+O tempo $\Theta(NM)$ é polinomial em $|x|$ e $\mathrm{Max}(x) \ge M$; logo a PD é pseudo-polinomial. Para ver que não é polinomial, considere a família de instâncias $x_k$ com $N = 25$ blocos fixos e $M = 2^k$. Como os blocos são fixos, $|x_k| = \Theta(k)$, enquanto o tempo é $\Theta(25 \cdot 2^k) = 2^{\Theta(|x_k|)}$. Nenhum polinômio $p$ satisfaz $2^{c\,|x_k|} \le p(|x_k|)$ para todo $k$; portanto o tempo não é limitado por um polinômio no tamanho da entrada. O mesmo vale para o espaço, que é $\Theta(M) = \Theta(2^k)$.
+\end{proof}
+
+Esse resultado explica a observação, na especificação do trabalho, de que o problema 1034 ``possui soluções aceitas no Beecrowd'' que são exponenciais. A recursão ingênua é ainda pior: pelo Teorema~\ref{teo:expo}, seu tempo é $\Theta(\rho^M) = \Theta(\rho^{2^k})$, \emph{duplamente} exponencial no número de bits de $M$. A Tabela~\ref{tab:1034bits} e a Figura~\ref{fig:1034bits} mostram o Teorema~\ref{teo:pseudo} empiricamente: a partir de $k \approx 19$, quando o custo deixa de ser dominado pelo piso de medição, a razão $t_k / t_{k-1}$ estabiliza em torno de $2$ (entre $1{,}90$ e $2{,}07$), e a memória também dobra a cada bit, de 7,6\,MB em $k = 20$ para 515\,MB em $k = 27$. Em escala logarítmica, o tempo da PD em função de $k$ é uma reta, a assinatura de crescimento exponencial; o tempo da heurística gulosa é constante.
+
+\input{tabelas/t1034bits}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\textwidth]{figs/fig_1034_bits.pdf}
+  \caption{Problema 1034: tempo da PD e do guloso em função do número de bits $k$ de $M$ (eixo vertical logarítmico). A reta da PD evidencia o tempo $\Theta(2^k)$.}
+  \label{fig:1034bits}
+\end{figure}
+
+\paragraph{Onde está a dificuldade?} O enunciado do Beecrowd limita $M \le 10^6$ ($k \le 20$) e $a_i \le 100$. Com $M$ limitado, a PD executa no máximo $2{,}5 \times 10^7$ operações por instância, o que explica o veredito AC. Na verdade, como também os blocos são limitados, a dependência em $M$ pode ser eliminada por completo:
+
+\begin{proposicao}\label{prop:limitada}
+Seja $a_{\max} = \max A$. Em toda solução ótima há no máximo $a_{\max} - 1$ blocos de tamanho diferente de $a_{\max}$. Consequentemente,
+\[
+\opt(A, M) = \min\Big\{\, dp[s] + \tfrac{M - s}{a_{\max}} \;:\; 0 \le s \le \min\big(M, (a_{\max}-1)^2\big),\ s \equiv M \!\!\pmod{a_{\max}} \Big\},
+\]
+e $\opt$ pode ser calculado em tempo $\Oh(N a_{\max}^2)$ e espaço $\Oh(a_{\max}^2)$, independentemente de $M$.
+\end{proposicao}
+\begin{proof}
+Suponha uma solução ótima com $t \ge a_{\max}$ blocos $c_1, \ldots, c_t$ diferentes de $a_{\max}$ (logo $c_j < a_{\max}$). Considere as somas de prefixo $P_j = c_1 + \cdots + c_j$, $j = 0, \ldots, a_{\max}$, módulo $a_{\max}$: são $a_{\max} + 1$ valores em $a_{\max}$ classes, logo $P_u \equiv P_v$ para algum $u < v$ (princípio da casa dos pombos). Os $s = v - u \ge 1$ blocos $c_{u+1}, \ldots, c_v$ somam $q \cdot a_{\max}$ para algum inteiro $q \ge 1$, e $q a_{\max} < s\, a_{\max}$, pois cada bloco é menor que $a_{\max}$; logo $q < s$. Substituí-los por $q$ blocos de tamanho $a_{\max}$ preserva a soma e reduz a contagem, contradizendo a otimalidade. Assim, a parte da solução que não usa $a_{\max}$ tem no máximo $a_{\max} - 1$ blocos, cada um com no máximo $a_{\max} - 1$, e soma $s \le (a_{\max} - 1)^2$. O restante, $M - s$, é composto apenas por blocos $a_{\max}$, o que exige $s \equiv M \pmod{a_{\max}}$. Para cada $s$ candidato, $dp[s] + (M - s)/a_{\max}$ é o custo de uma solução viável, e para o $s$ da solução ótima é exatamente $\opt$, pois $dp[s] \le$ número de blocos não máximos usados. A tabela $dp[0..(a_{\max}-1)^2]$ custa $\Oh(N a_{\max}^2)$.
+\end{proof}
+
+A implementação (\texttt{1034/1034\_PDLimitada.cpp}) resolve $M = 10^{18}$ em menos de 2\,ms (Tabela~\ref{tab:1034lim}). Isso não contradiz a NP-completude: $\Oh(N a_{\max}^2)$ é polinomial no \emph{valor} de $a_{\max}$, que é exponencial no seu número de bits. A Proposição~\ref{prop:limitada} apenas transfere a dificuldade de $M$ para os blocos. O problema só é intratável quando \emph{ambos} são grandes, exatamente o tipo de instância produzido pela redução da Seção~\ref{sec:npc}.
+
+\input{tabelas/t1034lim}
+
+\subsection{Identificação do problema clássico relacionado}
+\label{sec:classico}
+
+A formulação~\eqref{eq:pli} é o \textbf{Problema do Troco} (\emph{Change-Making Problem}, CMP): dadas moedas de valores $a_1, \ldots, a_N$ em quantidade ilimitada, pagar exatamente $M$ com o menor número de moedas \cite{martello,kozen}. O CMP é uma variante da \textbf{Mochila Ilimitada} (\emph{Unbounded Knapsack Problem}, UKP), $\max\{\sum v_i x_i : \sum w_i x_i \le W,\ x_i \in \mathbb{Z}_{\ge 0}\}$, com três diferenças: a restrição é de igualdade, todos os itens têm o mesmo ``valor'' unitário e o objetivo é de minimização. Fazendo $w_i = a_i$, $W = M$ e trocando a capacidade pela soma exata, a recorrência da PD do Teorema~\ref{teo:pd} é literalmente a recorrência clássica da mochila ilimitada \cite{clrs,kleinberg}. Ambos pertencem à família dos problemas numéricos da lista de Garey e Johnson: a versão 0--1 da mochila (\prob{Knapsack}, MP9) e o \prob{Subset-Sum} (SP13) são NP-completos \cite{garey,karp}. Lueker mostrou que o CMP é NP-difícil \cite{lueker}. A versão de decisão relevante aqui é:
+
+\begin{quote}
+\prob{Min-Blocos-Dec}: dados inteiros positivos $A = \{a_1, \ldots, a_N\}$ (com $1 \in A$), um alvo $M$ e um inteiro $K$, existe $x \in \mathbb{Z}_{\ge 0}^N$ com $\sum_i a_i x_i = M$ e $\sum_i x_i \le K$?
+\end{quote}
+
+As versões de otimização e decisão são polinomialmente equivalentes: com um algoritmo para a otimização, responde-se à decisão comparando $\opt \le K$; com um algoritmo para a decisão, obtém-se $\opt$ por busca binária em $K \in [1, M]$ com $\Oh(\log M) = \Oh(|x|)$ chamadas. Portanto, provar que \prob{Min-Blocos-Dec} é NP-completo prova que o problema 1034, sem os limites numéricos do enunciado, não admite algoritmo polinomial a menos que $\Pclass = \NP$.
+
+\subsection{Heurística gulosa e contraexemplo de otimalidade}
+\label{sec:guloso}
+
+\paragraph{Estratégia.} A heurística gulosa, natural para quem conhece o troco com moedas de real, escolhe sempre o maior bloco que cabe no comprimento restante. Ordenando os blocos em ordem decrescente, usar $\lfloor r / b \rfloor$ cópias de $b$ e prosseguir com $r \bmod b$ é equivalente a repetir a escolha do maior bloco $\le r$, mas custa $\Oh(1)$ operações aritméticas por tipo de bloco, em vez de uma iteração por bloco usado.
+
+\lstinputlisting[caption={Problema 1034 -- heurística gulosa (\texttt{1034/1034\_Guloso.cpp}).},label={lst:1034gu}]{../1034/1034_Guloso.cpp}
+
+\paragraph{Complexidade.} A ordenação custa $\Theta(N \log N)$ comparações e a varredura, $\Theta(N)$ divisões sobre números de $\Oh(k)$ bits. O tempo total é $\Oh(N \log N + N k)$ operações de bit, \emph{polinomial} no tamanho da entrada e independente do valor de $M$. O espaço é $\Theta(N)$. A Tabela~\ref{tab:1034bits} confirma o tempo constante (cerca de 1,7\,ms, o piso de medição) para $M$ de $2^{10}$ a $2^{27}$.
+
+\paragraph{Viabilidade.} Como $1 \in A$, o último tipo processado é o bloco $1$, que absorve qualquer resto; logo o guloso sempre produz uma decomposição válida, com $\gul(A, M) \ge \opt(A, M)$.
+
+\paragraph{Contraexemplo de otimalidade.} Seja $A = \{1, 3, 4\}$ e $M = 6$. O guloso escolhe $4$ (maior bloco $\le 6$), restam $2$, que só podem ser cobertos por $1 + 1$: $\gul = 3$ blocos ($4 + 1 + 1$). Porém $3 + 3 = 6$ usa $2$ blocos, e não existe solução com $1$ bloco, pois $6 \notin A$; logo $\opt = 2$. O guloso não é ótimo, e o erro relativo nesta instância é $(3 - 2)/2 = 50\%$. A falha ocorre porque a escolha gulosa local (``maior bloco'') não é consistente com nenhuma solução ótima: toda solução ótima de $6$ usa apenas blocos $3$, e a propriedade de escolha gulosa, que valeu no problema 2095 (Lema~\ref{lem:escolha}), não se sustenta aqui.
+
+\begin{proposicao}[O fator de aproximação não é limitado por constante]\label{prop:razao}
+Para todo $c \ge 3$, a instância $A = \{1, c, c+1\}$, $M = 2c$, satisfaz $\gul = c$ e $\opt = 2$; logo $\gul / \opt = c/2$ cresce sem limite.
+\end{proposicao}
+\begin{proof}
+O guloso usa um bloco $c + 1$ e o resto $c - 1 < c$ é coberto por $c - 1$ blocos unitários: $\gul = 1 + (c - 1) = c$. A solução $c + c$ tem $2$ blocos, e $1$ bloco é impossível, pois $2c \notin A$ para $c \ge 2$. Logo $\opt = 2$.
+\end{proof}
+
+Dentro dos limites do Beecrowd ($a_i \le 100$), a pior razão desta família é $99/2 = 49{,}5$, com $A = \{1, 99, 100\}$ e $M = 198$ (Tabela~\ref{tab:1034pior}). Apesar disso, o erro \emph{aditivo} é limitado:
+
+\begin{proposicao}[Erro aditivo]\label{prop:aditivo}
+Para todo $A$ com $1 \in A$ e todo $M$, $\gul(A, M) - \opt(A, M) \le a_{\max} - 1$. Em particular, $\gul/\opt \le 1 + (a_{\max} - 1)\,a_{\max}/M \to 1$ quando $M \to \infty$.
+\end{proposicao}
+\begin{proof}
+O guloso usa $\lfloor M / a_{\max}\rfloor$ blocos máximos e cobre o resto $r < a_{\max}$ com no máximo $r \le a_{\max} - 1$ blocos, pois cada bloco subsequente tem tamanho ao menos $1$. Logo $\gul \le \lfloor M/a_{\max} \rfloor + a_{\max} - 1$. Toda solução usa ao menos $\lceil M / a_{\max} \rceil \ge \lfloor M / a_{\max} \rfloor$ blocos. Subtraindo, obtém-se a cota. Dividindo por $\opt \ge M / a_{\max}$, obtém-se a cota da razão.
+\end{proof}
+
+A Proposição~\ref{prop:aditivo} explica o comportamento empírico da Tabela~\ref{tab:1034gap}: a diferença máxima observada ($85$ blocos, com $N = 3$) nunca excede $a_{\max} - 1 \le 99$, e nas instâncias grandes ($M$ até $10^6$) a razão média é $1{,}0018$, embora o guloso erre em $70\%$ delas. Para $N = 2$, isto é, $A = \{1, a\}$, o guloso é sempre ótimo: qualquer solução usa $x$ blocos $a$ e $M - ax$ unidades, com custo $M - (a-1)x$, minimizado pelo maior $x$ possível, $\lfloor M/a \rfloor$, que é a escolha gulosa. Conjuntos para os quais o guloso é sempre ótimo são chamados \emph{canônicos} (como o sistema de moedas do real). Kozen e Zaks provaram que, se um sistema não é canônico, o menor contraexemplo está entre $a_3 + 1$ e $a_N + a_{N-1}$ (com os blocos ordenados crescentemente) \cite{kozen}, e Pearson deu um teste de canonicidade em $\Oh(N^3)$ \cite{pearson}. Com $a_i \le 100$, verificar a canonicidade com a PD até $199$ custa uma fração de milissegundo, mas os conjuntos aleatórios do Beecrowd são quase sempre não canônicos.
+
+\subsection{Prova formal de NP-completude}
+\label{sec:npc}
+
+\begin{teorema}\label{teo:npc}
+\prob{Min-Blocos-Dec} é NP-completo.
+\end{teorema}
+
+A prova tem duas etapas: pertinência a $\NP$ e NP-dificuldade por redução polinomial a partir do \prob{Subset-Sum}.
+
+\subsubsection*{Etapa I: pertinência à classe NP}
+
+\paragraph{Certificado.} Um certificado é o vetor de multiplicidades $x = (x_1, \ldots, x_N)$, com cada $x_i$ escrito em binário. Toda instância ``sim'' possui um certificado com $0 \le x_i \le M / a_i \le M$, de modo que cada $x_i$ ocupa no máximo $k$ bits e o certificado tem $\Oh(N k) = \Oh(|x|^2)$ bits, tamanho polinomial.
+
+\paragraph{Verificador.} \textsc{Verifica}$(A, M, K, x)$: (i) confere que $x_i \ge 0$ para todo $i$; (ii) calcula $S = \sum_i a_i x_i$ e $Q = \sum_i x_i$; (iii) aceita se, e somente se, $S = M$ e $Q \le K$. São $N$ multiplicações e $2N$ somas sobre inteiros de $\Oh(|x|)$ bits, ou seja, $\Oh(N \cdot |x|^2) = \Oh(|x|^3)$ operações de bit com a multiplicação escolar. O verificador aceita algum certificado se, e somente se, a instância é ``sim''. Logo \prob{Min-Blocos-Dec} $\in \NP$.
+
+\begin{observacao}
+O certificado ingênuo ``lista dos até $K$ blocos escolhidos'', verificável em $\Oh(K)$ somas, \emph{não} serve como prova de pertinência em geral: $K$ é dado em binário e pode ser exponencial em $|x|$ (por exemplo, $K = M$), de modo que a lista teria tamanho exponencial. A codificação por multiplicidades resolve o problema; quando $K$ é polinomial em $|x|$, as duas codificações são equivalentes.
+\end{observacao}
+
+\subsubsection*{Etapa II: NP-dificuldade via redução polinomial}
+
+Partimos do problema NP-completo \prob{Subset-Sum} \cite{garey,karp}: dados inteiros positivos $s_1, \ldots, s_n$ e um alvo $t$, existe $I \subseteq \{1, \ldots, n\}$ com $\sum_{i \in I} s_i = t$?
+
+A dificuldade da redução é que o \prob{Subset-Sum} usa cada número \emph{no máximo uma vez}, enquanto o problema 1034 permite repetições ilimitadas. A construção codifica a escolha de cada item em um ``dígito'' próprio de uma base grande $B$, de modo que cada dígito só pode ser completado usando exatamente um bloco do item correspondente. O limite $K$ impede o uso do bloco unitário.
+
+\paragraph{Construção.} Dada a instância $(s_1, \ldots, s_n; t)$, seja $s_{\max} = \max_i s_i$.
+\begin{enumerate}
+  \item Se $t > \sum_i s_i$, a resposta é ``não''; devolve-se a instância fixa ``não'' $(A = \{1\}, M = 2, K = 1)$.
+  \item Caso contrário, seja $B = n \cdot s_{\max} + 1$ e defina, para $i = 1, \ldots, n$, os blocos
+  \[
+     q_i = B^{i} \quad (\text{``não escolher } i\text{''}), \qquad p_i = B^{i} + s_i \quad (\text{``escolher } i\text{''}),
+  \]
+  além do bloco $1$, exigido pelo enunciado. Faça
+  \[
+     A = \{1\} \cup \{q_1, p_1, \ldots, q_n, p_n\}, \qquad M = \sum_{i=1}^{n} B^{i} + t, \qquad K = n.
+  \]
+\end{enumerate}
+Todos os blocos são distintos, pois $q_i$ e $p_i$ diferem de $q_j$ e $p_j$ ($j \ne i$) no dígito de ordem $\ge 1$ e entre si no dígito $0$. Note que $t \le \sum s_i \le n\,s_{\max} < B$.
+
+\paragraph{Tempo polinomial da transformação.} Cada número construído é menor que $B^{n+1}$ e tem $\Oh(n \log B) = \Oh(n(\log n + \log s_{\max}))$ bits. Há $2n + 1$ blocos, logo a instância produzida tem $\Oh(n^2 (\log n + \log s_{\max}))$ bits, polinômio no tamanho $\Omega(n + \log s_{\max} + \log t)$ da instância original. As potências $B^1, \ldots, B^n$ são obtidas com $n$ multiplicações sucessivas de inteiros desse tamanho, e as somas e a comparação $t > \sum s_i$ também são polinomiais. A transformação $f$ é, portanto, computável em tempo polinomial.
+
+\paragraph{Lema da ausência de ``vai-um''.} Escreva cada bloco em base $B$. O bloco $1$ tem dígito $0$ igual a $1$; $q_i$ tem dígito $i$ igual a $1$; $p_i$ tem dígito $i$ igual a $1$ e dígito $0$ igual a $s_i$. Para uma escolha de multiplicidades $x$, seja $D_d$ a soma dos dígitos de ordem $d$ ponderados por $x$, de modo que $\sum_j a_j x_j = \sum_{d=0}^{n} D_d B^{d}$.
+
+\begin{lema}\label{lem:carry}
+Se $\sum_j x_j \le n$, então $D_d < B$ para todo $d$. Consequentemente, $\sum_j a_j x_j = M$ se, e somente se, $D_0 = t$ e $D_d = 1$ para $d = 1, \ldots, n$.
+\end{lema}
+\begin{proof}
+Cada bloco contribui com no máximo $s_{\max}$ ao dígito $0$ (lembrando que $s_i \ge 1$), logo $D_0 \le n\, s_{\max} < B$. Para $d \ge 1$, apenas $q_d$ e $p_d$ têm dígito $d$ não nulo, igual a $1$, logo $D_d = x(q_d) + x(p_d) \le n < B$. Com todos os $D_d \in [0, B-1]$, a sequência $(D_n, \ldots, D_0)$ é a representação de $\sum_j a_j x_j$ em base $B$, e a representação em base $B$ é única. Como os dígitos de $M$ são $1$ nas ordens $1..n$ e $t < B$ na ordem $0$, a igualdade das somas equivale à igualdade dos dígitos.
+\end{proof}
+
+\paragraph{Correção da redução ($\Rightarrow$).} Suponha $I \subseteq \{1, \ldots, n\}$ com $\sum_{i \in I} s_i = t$. Tome $x(p_i) = 1$ para $i \in I$, $x(q_i) = 1$ para $i \notin I$ e zero nos demais blocos. Então
+\[
+\sum_j a_j x_j = \sum_{i \in I} (B^i + s_i) + \sum_{i \notin I} B^i = \sum_{i=1}^{n} B^i + t = M, \qquad \sum_j x_j = n = K.
+\]
+Logo $f(s, t)$ é instância ``sim'' de \prob{Min-Blocos-Dec}.
+
+\paragraph{Correção da redução ($\Leftarrow$).} Suponha $x$ com $\sum_j a_j x_j = M$ e $\sum_j x_j \le K = n$. Pelo Lema~\ref{lem:carry}, para cada $d \in \{1, \ldots, n\}$ tem-se $x(q_d) + x(p_d) = 1$: exatamente um dos dois blocos do item $d$ é usado, uma única vez. Isso já totaliza $n$ blocos e, como $\sum_j x_j \le n$, o bloco unitário não é usado: $x(1) = 0$. O dígito $0$ fornece então $D_0 = \sum_{d : x(p_d) = 1} s_d = t$. Assim, $I = \{d : x(p_d) = 1\}$ é solução do \prob{Subset-Sum}. No caso trivial (passo 1), a instância fixa $(\{1\}, 2, 1)$ é ``não'', pois $2$ exige dois blocos unitários, coerente com a resposta ``não'' da origem.
+
+\paragraph{Conclusão.} A transformação $f$ é computável em tempo polinomial e $(s, t) \in \prob{Subset-Sum} \iff f(s, t) \in \prob{Min-Blocos-Dec}$. Logo \prob{Subset-Sum} $\le_p$ \prob{Min-Blocos-Dec}, e este é NP-difícil. Com a Etapa~I, é NP-completo, o que conclui a prova do Teorema~\ref{teo:npc}. \hfill$\blacksquare$
+
+\begin{exemplo}
+Para $S = \{3, 5, 7\}$ e $t = 10$: $n = 3$, $s_{\max} = 7$, $B = 22$; blocos $A = \{1, 22, 25, 484, 489, 10\,648, 10\,655\}$; $M = 22 + 484 + 10\,648 + 10 = 11\,164$; $K = 3$. O subconjunto $\{3, 7\}$ corresponde a $p_1 + q_2 + p_3 = 25 + 484 + 10\,655 = 11\,164$, com $3$ blocos. A Tabela~\ref{tab:1034red} mostra que a PD encontra $\opt = 3 \le K$ nesse caso e $\opt = 4 > K$ para $t = 4$, valor que nenhum subconjunto atinge.
+\end{exemplo}
+
+\input{tabelas/t1034red}
+
+\paragraph{NP-completude fraca.} A redução produz números da ordem de $B^n$, exponenciais em $n$: para $S = \{4, 9, 13, 21, 30, 47\}$ e $t = 50$, obtém-se $M \approx 5{,}2 \times 10^{14}$, e a PD precisaria de cerca de $2$\,PB de memória. Isso é inevitável: como existe algoritmo pseudo-polinomial (Teorema~\ref{teo:pseudo}), o problema não é NP-completo \emph{no sentido forte}, a menos que $\Pclass = \NP$ \cite{garey}. Ele é NP-completo no sentido \emph{fraco}, como a mochila e o \prob{Subset-Sum}: a intratabilidade depende de números com muitos bits.
+
+\subsection{Análise empírica comparativa: ingênua $\times$ gulosa $\times$ PD}
+\label{sec:comparativa}
+
+As três abordagens foram executadas sobre: os dois exemplos do enunciado do Beecrowd; três contraexemplos construídos para o guloso; instâncias sintéticas pequenas (P1--P3), médias (M1, M2) e grandes (G1, G2) dentro dos limites do enunciado; e duas instâncias extremas (X1 com $M = 10^7$ e X2 com $M = 5 \times 10^7$) fora desses limites. O gerador \texttt{geradores/gen\_1034.py} sorteia blocos distintos em $[2, 100]$, sempre incluindo o bloco $1$, com sementes fixas. A Tabela~\ref{tab:1034comp} resume os resultados.
+
+\input{tabelas/t1034comp}
+
+A tabela evidencia três regimes:
+\begin{itemize}
+  \item \textbf{Explosão da abordagem ingênua.} A recursão só termina para $M \le 45$ com até $8$ tipos de blocos (Sint-P2, 66\,ms); com $10$ tipos e $M = 60$ (Sint-P3), o número de chamadas chega a $10^{14{,}5}$ e a execução é interrompida. Já os dois \emph{exemplos do enunciado} estouram o limite: o Exemplo~2 ($A = \{1, 5\}$, $M = 103$, $\rho \approx 1{,}325$) exigiria cerca de $10^{13}$ chamadas, ou horas de execução. Para $M \ge 10^6$, a recursão falha por estouro de pilha (RE) antes de esgotar o tempo. O ponto de explosão é, portanto, $M$ da ordem de algumas dezenas, cinco ordens de grandeza abaixo do limite do problema.
+  \item \textbf{Gap de otimalidade do guloso.} O guloso é sempre o mais rápido (piso de medição) e acerta os dois exemplos do enunciado, um fato relevante: uma submissão gulosa passaria nos testes de exemplo e receberia \emph{Wrong Answer} nos testes ocultos. Nos contraexemplos, o erro vai de $+1$ bloco ($50\%$) a $+97$ blocos ($4\,850\%$). Na instância Sint-M1 ($M = 1\,000$), o guloso usa $20$ blocos contra $11$ do ótimo ($+81{,}8\%$); nas instâncias grandes, o erro absoluto continua presente ($+1$ bloco em G1, G2 e X1), mas é relativamente desprezível, como prevê a Proposição~\ref{prop:aditivo}.
+  \item \textbf{PD exata e pseudo-polinomial.} A PD devolve sempre o ótimo; seu tempo cresce linearmente em $M$ (56\,ms para $M = 10^6$; 2,7\,s para $M = 5 \times 10^7$). No limite do enunciado ela usa menos de 2\% do limite de 3\,s por instância, mas a folga é finita: um arquivo com cerca de 50 instâncias de $M = 10^6$ já consumiria o limite, e uma única instância com $M$ cinquenta vezes maior também.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{figs/fig_1034_gap.pdf}
+  \caption{Porcentagem de instâncias em que a heurística gulosa devolve resposta subótima, por número de tipos de blocos $N$ (1.000 instâncias por coluna, $M \le 10^4$).}
+  \label{fig:1034gap}
+\end{figure}
+
+\input{tabelas/t1034gap}
+
+A Figura~\ref{fig:1034gap} e a Tabela~\ref{tab:1034gap} quantificam o gap em larga escala. Com $N = 2$ o guloso nunca erra, como provado na Seção~\ref{sec:guloso}. A partir de $N = 3$, a fração de respostas subótimas salta para $49{,}1\%$ e fica entre $71{,}8\%$ e $79{,}1\%$ para $N \ge 5$. Quanto mais tipos de bloco, mais combinações alternativas existem para ``consertar'' o resto deixado pelo bloco maior. A razão média, porém, \emph{diminui} com $N$ ($1{,}21$ para $N = 5$ e $1{,}08$ para $N = 25$): com mais blocos, o resto deixado pelo maior bloco é coberto por blocos intermediários, e não apenas por unidades. A diferença máxima segue a cota da Proposição~\ref{prop:aditivo}.
+
+\subsection{Reflexão integrada: do TLE à intratabilidade}
+\label{sec:reflexao}
+
+Os vereditos observados localmente e esperados no juiz online são manifestações concretas da teoria da complexidade:
+
+\begin{enumerate}
+  \item \textbf{TLE da abordagem ingênua $\leftrightarrow$ crescimento exponencial.} A recursão sem memoização tem tempo $\Theta(\rho^M)$ (Teorema~\ref{teo:expo}), duplamente exponencial no tamanho de $M$. O TLE não é um problema de constante: cada unidade a mais em $M$ multiplica o tempo por $\rho$ (de $1{,}32$ a $1{,}84$ nos conjuntos testados), e as medições acompanham essa previsão com custo estável de 1 a 2\,ns por chamada (Tabela~\ref{tab:1034ing}). Um computador $10^{6}$ vezes mais rápido resolveria os exemplos do enunciado ($M \approx 100$), mas, com $\rho \approx 1{,}325$, bastaria aumentar $M$ em cerca de $49$ unidades ($\log_{\rho} 10^6 \approx 49$) para anular esse ganho; para $M = 10^3$, a estimativa já é de $10^{95}$\,s.
+  \item \textbf{WA da heurística gulosa $\leftrightarrow$ ausência da propriedade de escolha gulosa.} O guloso é polinomial no tamanho da entrada, mas não é exato. Se fosse exato, teríamos um algoritmo polinomial para um problema NP-completo e, portanto, $\Pclass = \NP$. A Proposição~\ref{prop:razao} mostra, além disso, que sua razão de aproximação não é limitada por constante. O preço da velocidade é a otimalidade, e o juiz, que exige a resposta exata, pune esse preço com WA.
+  \item \textbf{AC da PD $\leftrightarrow$ pseudo-polinomialidade sob limites pequenos.} A PD é exata e roda em $\Theta(NM)$, polinomial no \emph{valor} de $M$ e exponencial no seu número de bits (Teorema~\ref{teo:pseudo}). O AC no Beecrowd decorre de o enunciado limitar $M \le 10^6$ e $a_i \le 100$; nesse regime, a Proposição~\ref{prop:limitada} mostra que o problema é até resolvível em tempo independente de $M$. Não há contradição com a NP-completude, que fala do comportamento quando os números crescem arbitrariamente: as instâncias produzidas pela redução do \prob{Subset-Sum} têm $M \approx B^n$ e esgotariam o tempo e a memória de qualquer variante da PD.
+\end{enumerate}
+
+Em termos da hierarquia de classes: o problema de decisão está em $\NP$ (certificado verificável em tempo polinomial); é NP-difícil (redução do \prob{Subset-Sum}); logo é NP-completo, e um algoritmo polinomial para ele implicaria $\Pclass = \NP$. Ao mesmo tempo, pertence à subclasse dos problemas NP-completos \emph{fracos}, que admitem algoritmos pseudo-polinomiais. É por isso que ``problema NP-completo'' e ``solução aceita no juiz online'' convivem: o juiz testa instâncias com números pequenos, onde o fator $M$ da PD é inofensivo. A lição metodológica é que o limite de tempo do juiz é uma fronteira prática que depende dos limites numéricos do enunciado; a fronteira teórica entre tratável e intratável depende do tamanho da codificação da entrada.
+
+%% ======================================================================
+\section{Conclusão}
+\label{sec:conclusao}
+
+Este trabalho comparou, em três problemas do Beecrowd, soluções ineficientes e soluções projetadas com técnicas estudadas na disciplina, com provas de corretude, análise assintótica e medições sobre binários C++ \texttt{-O2}.
+
+Na \textbf{Parte 1}, a redução do jogo do problema 1088 à paridade de inversões (Teorema~\ref{teo:1088}) permitiu trocar a simulação $\Theta(N^2)$, que leva 30\,s no limite, pela contagem por divisão e conquista $\Theta(N \log N)$, que leva 27\,ms, um ganho de mais de $1\,000\times$. A observação de que basta a paridade levou ainda a uma solução $\Theta(N)$ por contagem de ciclos. No problema 2095, o argumento de troca justificou a estratégia gulosa $\Theta(S \log S)$, que resolve $S = 10^5$ em 20\,ms, enquanto a enumeração de permutações se torna inviável já em $S = 13$ (69\,s) e a variante quadrática leva 25\,s. No problema 1034, a memoização reduziu $\Theta(\rho^M)$ chamadas a $\Theta(NM)$ operações, e a PD resolveu $M = 10^6$ em 56\,ms, enquanto a recursão estourou o tempo nos próprios exemplos do enunciado e a pilha para $M \ge 10^6$.
+
+Na \textbf{Parte 2}, mostrou-se que a PD é pseudo-polinomial: seu tempo dobra a cada bit de $M$, como as medições confirmaram. A heurística gulosa é polinomial, mas subótima em até $79\%$ das instâncias aleatórias, com razão de aproximação ilimitada e erro aditivo limitado por $a_{\max} - 1$. A versão de decisão foi provada NP-completa por redução a partir do \prob{Subset-Sum}, com a redução validada empiricamente. Os resultados mostram que o veredito do juiz online reflete a técnica de projeto e a classe de complexidade do problema, mediadas pelos limites numéricos do enunciado.
+
+Como trabalhos futuros, sugerem-se: implementar a contagem de inversões com uma árvore de Fenwick, para comparar constantes com o Merge Sort; avaliar o teste de canonicidade de Pearson como filtro para decidir, por instância, quando o guloso é seguro; e estudar algoritmos exatos para o problema do troco com blocos grandes, como a combinação da Proposição~\ref{prop:limitada} com técnicas de ramificação e poda.
+
+%% ======================================================================
+\appendix
+\section{Guia de Reprodução}
+\label{ap:reproducao}
+
+\needspace{12\baselineskip}
+O pacote \texttt{.zip} entregue tem a seguinte estrutura:
+
+\begin{lstlisting}[language={},numbers=none,caption={Estrutura de diretórios do projeto.}]
+trabalho-final-paa/
+|-- Makefile                    # compila todos os programas (g++ -std=c++17 -O2)
+|-- README.md                   # este guia, em formato texto
+|-- 1088/  forcabruta.cpp  divisaoeconquista.cpp  ciclos.cpp
+|          bruto.py  divisaoeconquista.py         # prototipos Python (validacao)
+|-- 2095/  bruta.cpp  quadratica.cpp  gulosa.cpp
+|-- 1034/  1034_Ingenuo.cpp  1034_Guloso.cpp  1034_PD.cpp  1034_PDLimitada.cpp
+|-- geradores/  gen_1088.py  gen_2095.py  gen_1034.py
+|-- instancias/exemplos/        # exemplos dos enunciados (.in / .out)
+|-- instancias/sinteticas/      # gerado pelos experimentos (sementes fixas)
+|-- testes/     teste_diferencial.py  testa_exemplos.sh
+|-- bench/      medidor.c  runner.py  experimentos.py  gera_tabelas.py
+|               graficos.py  graficos.gp
+|-- resultados/ *.json  csv/*.csv  log.txt         # dados brutos das medicoes
+`-- relatorio/  main.tex  sbc-template.sty  tabelas/  figs/  relatorio.pdf
+\end{lstlisting}
+
+\paragraph{Requisitos.} Linux ou macOS com GCC~$\ge 9$ (C++17), Python~$\ge 3.8$; para regenerar figuras, \texttt{matplotlib} e \texttt{numpy} (ou Gnuplot~$\ge 5$); para compilar o relatório, uma distribuição \TeX{} com \texttt{babel-portuges}.
+
+\paragraph{Compilação.} Na raiz do projeto:
+\begin{lstlisting}[language=bash,deletekeywords={in},numbers=none]
+make                       # gera bin/1088_forcabruta, bin/1034_PD, ...
+# ou, individualmente, por exemplo:
+g++ -std=c++17 -O2 1088/divisaoeconquista.cpp -o bin/1088_divisaoeconquista
+g++ -std=c++17 -O2 2095/gulosa.cpp            -o bin/2095_gulosa
+g++ -std=c++17 -O2 1034/1034_PD.cpp           -o bin/1034_PD
+gcc -O2 bench/medidor.c -o bench/medidor
+\end{lstlisting}
+
+\paragraph{Execução e testes.} Os comandos abaixo executam um programa sobre um exemplo, conferem todos os exemplos dos enunciados e rodam os testes diferenciais:
+\begin{lstlisting}[language=bash,deletekeywords={in},numbers=none]
+./bin/1088_divisaoeconquista < instancias/exemplos/1088.in
+sh testes/testa_exemplos.sh                 # confere todos os exemplos dos enunciados
+python3 testes/teste_diferencial.py 300     # 300 lotes aleatorios por problema
+python3 1088/divisaoeconquista.py < instancias/exemplos/1088.in   # prototipo Python
+\end{lstlisting}
+Os scripts Python em \texttt{1088/} reproduzem a lógica das versões C++ e servem apenas para validação: \texttt{teste\_diferencial.py} os executa como oráculos adicionais. Eles não devem ser usados para medir tempo nem submetidos com expectativa de AC em entradas máximas.
+
+\paragraph{Geração de instâncias.} Os geradores recebem os parâmetros na linha de comando e escrevem a instância na saída padrão:
+\begin{lstlisting}[language=bash,deletekeywords={in},numbers=none]
+python3 geradores/gen_1088.py 100000 20 aleatoria 99 > estresse.in  # N, casos, tipo, semente
+python3 geradores/gen_2095.py 100000 7 > guerra.in                  # S, semente [, VMAX]
+python3 geradores/gen_1034.py 10 25 1000000 42 > gelo.in            # T, N, M, semente [, AMAX]
+python3 geradores/gen_1034.py 500 25 -10000 42 > gelo_var.in        # M<0: sorteia M em [1,|M|]
+\end{lstlisting}
+Entradas do uDebug (\url{https://www.udebug.com/URI/1034}) podem ser salvas em \texttt{instancias/udebug/} e executadas da mesma forma.
+
+\paragraph{Experimentos, tabelas e figuras.} A sequência completa que regenera os dados, as tabelas, as figuras e o PDF é:
+\begin{lstlisting}[language=bash,deletekeywords={in},numbers=none]
+cd bench
+python3 experimentos.py todos      # ~35 min; ou: e1088 | e2095 | e1034dp | e1034ing
+                                   #             | e1034gap | e1034tab | e_extra
+python3 gera_tabelas.py            # escreve relatorio/tabelas/*.tex
+python3 graficos.py                # escreve relatorio/figs/*.pdf e resultados/csv/*.csv
+gnuplot graficos.gp                # alternativa: figuras via Gnuplot (a partir dos CSV)
+cd ../relatorio && pdflatex main && pdflatex main
+\end{lstlisting}
+Os tempos absolutos dependem da máquina, mas as razões entre abordagens e as inclinações das curvas devem se reproduzir. Recomenda-se executar os experimentos com a máquina ociosa, pois os dois núcleos do ambiente usado são compartilhados.
+
+\section{Scripts para Reprodução dos Gráficos}
+\label{ap:graficos}
+
+As figuras do relatório foram geradas por \texttt{bench/graficos.py} (Matplotlib), que lê os arquivos JSON em \texttt{resultados/} e exporta também tabelas CSV. O Código~\ref{lst:graf} reproduz a função da Figura~\ref{fig:1088}; as demais seguem o mesmo padrão. O Código~\ref{lst:gnuplot} gera figuras equivalentes com Gnuplot a partir dos CSV.
+
+\lstinputlisting[language=Python,firstline=44,lastline=60,caption={Trecho de \texttt{bench/graficos.py}: figura do problema 1088.},label={lst:graf}]{../bench/graficos.py}
+
+\lstinputlisting[language={},caption={\texttt{bench/graficos.gp}: versão Gnuplot das figuras.},label={lst:gnuplot}]{../bench/graficos.gp}
+
+%% ======================================================================
+\begin{thebibliography}{99}
+
+\bibitem[Beecrowd 2026]{beecrowd}
+Beecrowd (2026).
+\newblock Problemas 1034 -- Festival de Estátuas de Gelo, 1088 -- Bolhas e Baldes e 2095 -- Guerra.
+\newblock Disponível em: \url{https://judge.beecrowd.com}. Acesso em: dez. 2026.
+
+\bibitem[Cormen et al. 2009]{clrs}
+Cormen, T. H., Leiserson, C. E., Rivest, R. L. and Stein, C. (2009).
+\newblock \emph{Introduction to Algorithms}.
+\newblock MIT Press, Cambridge, 3rd edition.
+
+\bibitem[Garey and Johnson 1979]{garey}
+Garey, M. R. and Johnson, D. S. (1979).
+\newblock \emph{Computers and Intractability: A Guide to the Theory of NP-Completeness}.
+\newblock W. H. Freeman, New York.
+
+\bibitem[Karp 1972]{karp}
+Karp, R. M. (1972).
+\newblock Reducibility among combinatorial problems.
+\newblock In Miller, R. E. and Thatcher, J. W., editors, \emph{Complexity of Computer Computations}, pages 85--103. Plenum Press, New York.
+
+\bibitem[Kleinberg and Tardos 2006]{kleinberg}
+Kleinberg, J. and Tardos, É. (2006).
+\newblock \emph{Algorithm Design}.
+\newblock Pearson/Addison-Wesley, Boston.
+
+\bibitem[Kozen and Zaks 1994]{kozen}
+Kozen, D. and Zaks, S. (1994).
+\newblock Optimal bounds for the change-making problem.
+\newblock \emph{Theoretical Computer Science}, 123(2):377--388.
+
+\bibitem[Lueker 1975]{lueker}
+Lueker, G. S. (1975).
+\newblock Two NP-complete problems in nonnegative integer programming.
+\newblock Technical Report 178, Computer Science Laboratory, Princeton University.
+
+\bibitem[Martello and Toth 1990]{martello}
+Martello, S. and Toth, P. (1990).
+\newblock \emph{Knapsack Problems: Algorithms and Computer Implementations}.
+\newblock John Wiley \& Sons, Chichester.
+
+\bibitem[Pearson 2005]{pearson}
+Pearson, D. (2005).
+\newblock A polynomial-time algorithm for the change-making problem.
+\newblock \emph{Operations Research Letters}, 33(3):231--234.
+
+\bibitem[Sipser 2012]{sipser}
+Sipser, M. (2012).
+\newblock \emph{Introduction to the Theory of Computation}.
+\newblock Cengage Learning, Boston, 3rd edition.
+
+\end{thebibliography}
+
+\end{document}
